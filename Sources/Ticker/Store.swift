@@ -9,6 +9,8 @@ struct Choices: Codable {
         seconds < 60 ? tr("30 sec", "30 秒") : tr("\(seconds / 60) min", "\(seconds / 60) 分钟")
     }
     var seconds = 300
+    var forexIDs: [String] { menu.filter { $0.hasPrefix("fx:") } }
+    var cryptoIDs: [String] { menu.filter { !$0.hasPrefix("stock:") && !$0.hasPrefix("fx:") } }
     private(set) var stocks: [String: Coin] = [:]
     private(set) var customOrder = false
     private(set) var byMarketCap = false
@@ -156,6 +158,7 @@ final class Store {
     var priceError: String?
     private let cache = URL.cachesDirectory.appending(path: "local.paco.CoinTicker.coins.json")
     private var catalogTask: Task<Void, Never>?
+    private let forex = ForexClient()
     private var priceTask: Task<Void, Never>?
     var appearance = Appearance() {
         didSet {
@@ -201,6 +204,7 @@ final class Store {
     }
 
     func coin(_ id: String) -> Coin {
+        if let pair = Forex.byID[id] { return pair }
         if let stock = choices.stocks[id] {
             return stock.named(using: usNames, fallback: quotes[id]?.englishName)
         }
@@ -208,7 +212,7 @@ final class Store {
     }
 
     var title: String {
-        let pinned = choices.pinned(in: menuCoins).filter { $0.exchange != nil || rotation != nil }
+        let pinned = choices.pinned(in: menuCoins).filter { !$0.isCrypto || rotation != nil }
         guard !pinned.isEmpty else { return "" }
         return (priceError == nil ? "" : "⚠︎ ") + pinned.map {
             "\(appearance.style.label(for: $0)) \($0.display(quotes[$0.id], bar: true))"
@@ -279,7 +283,7 @@ final class Store {
         }
         try Vault.store(updatedKeys)
         rotation = KeyRotation(updatedKeys)
-        quotes = quotes.filter { $0.key.hasPrefix("stock:") }
+        quotes = quotes.filter { $0.key.hasPrefix("stock:") || $0.key.hasPrefix("fx:") }
         updated = nil
         rankError = nil
         sync()
@@ -313,9 +317,10 @@ final class Store {
         fetching = false
         priceError = nil
         let stocks = choices.menu.filter { $0.hasPrefix("stock:") }
-        let crypto = choices.menu.filter { !$0.hasPrefix("stock:") }
+        let crypto = choices.cryptoIDs
+        let pairs = choices.forexIDs
         let rotation = self.rotation
-        guard !stocks.isEmpty || (rotation != nil && !crypto.isEmpty) else { updated = nil; quotes = [:]; return }
+        guard !stocks.isEmpty || !pairs.isEmpty || (rotation != nil && !crypto.isEmpty) else { updated = nil; quotes = [:]; return }
         priceTask = Task {
             if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
             while !Task.isCancelled {
@@ -326,6 +331,7 @@ final class Store {
                 var errors = [String]()
                 var next = [String: Quote]()
                 async let stockResult = Stocks.prices(stocks)
+                async let fxResult = forex.prices(pairs)
                 if let rotation, !crypto.isEmpty {
                     do { next = try await Gecko.shared.prices(rotation, ids: crypto) }
                     catch {
@@ -342,6 +348,13 @@ final class Store {
                     for id in stocks { next[id] = quotes[id] }
                 }
                 guard !Task.isCancelled else { return }
+                let batch = (try? await fxResult) ?? [:]
+                guard !Task.isCancelled else { return }
+                next.merge(batch) { _, new in new }
+                if batch.count != pairs.count {
+                    errors.append(tr("Some FX rates are unavailable. Previous rates kept where possible.", "部分汇率暂不可用，已尽量保留旧报价。"))
+                    for id in pairs where batch[id] == nil { next[id] = quotes[id] }
+                }
                 quotes = next
                 if errors.isEmpty { updated = next.isEmpty ? nil : Date() }
                 priceError = errors.isEmpty ? nil : errors.joined(separator: " · ")

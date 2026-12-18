@@ -48,6 +48,13 @@ struct Rankings: Codable, Sendable {
     }
 
     func ordered(_ coins: [Coin], by order: CoinOrder = .market) -> [Coin] {
+        // FX has no market cap or volume. Keep pairs together in watchlist order.
+        let pairs = coins.filter(\.isForex)
+        let assets = pairs.isEmpty ? coins : coins.filter { !$0.isForex }
+        return orderedAssets(assets, by: order) + pairs
+    }
+
+    private func orderedAssets(_ coins: [Coin], by order: CoinOrder) -> [Coin] {
         if order == .symbol {
             var keyed: [(symbol: String, coin: Coin)] = coins.map { ($0.displaySymbol, $0) }
             keyed.sort { left, right in

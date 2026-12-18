@@ -352,3 +352,42 @@ import Testing
     settings.preference = .system
     #expect(LanguageSettings(key: key).preference == .system)
 }
+
+@Test func watchlistUsesHalfOfActiveDisplay() {
+    #expect(PanelPlacement.listHeight(count: 0, screenHeight: 1080) == 0)
+    #expect(PanelPlacement.listHeight(count: 6, screenHeight: 1080) == 156)
+    #expect(PanelPlacement.listHeight(count: 15, screenHeight: 900) == 390)
+    for height: CGFloat in [720, 900, 1080, 1440, 2160] {
+        let list = PanelPlacement.listHeight(count: 100, screenHeight: height)
+        #expect(abs(list - height / 2) <= PanelPlacement.rowHeight / 2)
+        #expect(list.truncatingRemainder(dividingBy: PanelPlacement.rowHeight) == 0)
+    }
+}
+
+@Test func firstPopoverDismissalDoesNotReopen() {
+    var clicks = PrimaryClickTracker()
+    var shown = false
+    func button(_ time: TimeInterval) {
+        if clicks.claim(time) {
+            shown = StatusClick.action(secondary: false, shown: shown) == .open
+        }
+    }
+    func outside(_ time: TimeInterval) {
+        if shown && clicks.claim(time) { shown = false }
+    }
+    button(1)
+    outside(1) // Late delivery of the opening press.
+    #expect(shown)
+    outside(2)
+    button(2) // Same press relayed to the status button after dismissal.
+    #expect(!shown)
+    button(2.001)
+    outside(2) // Stale callback after the next press.
+    #expect(shown)
+    button(3)
+    button(3)
+    #expect(!shown)
+    button(4)
+    outside(5)
+    #expect(!shown)
+}

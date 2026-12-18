@@ -45,6 +45,7 @@ extension Coin {
     ]
 
     var displayName: String {
+        if isForex { return tr(name, alias ?? name) }
         guard exchange != nil else { return name }
         return displayName(in: LanguageSettings.shared.resolved)
     }
@@ -79,7 +80,13 @@ extension Coin {
         return title == displaySymbol ? symbol : title + " · " + symbol
     }
 
-    var source: String { exchange?.label ?? "CoinGecko" }
+    var source: String { isForex ? tr("Forex", "外汇") : exchange?.label ?? "CoinGecko" }
+
+    var detail: String {
+        if isForex { return "fxapi.app" }
+        guard let exchange else { return id }
+        return (exchange == .hk ? symbol + " · " : "") + tr("Tencent Finance · ", "腾讯行情 · ") + currency
+    }
     var currency: String {
         switch currencyCode {
         case "HKD": "HK$"
@@ -90,6 +97,10 @@ extension Coin {
 
     func display(_ quote: Quote?, bar: Bool = false) -> String {
         guard let value = quote?.value else { return "—" }
+        if isForex {
+            let digits = value < 0.1 ? 6 : 4
+            return value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(digits)))
+        }
         if exchange == nil { return (bar ? "" : "$") + compactPrice(value) }
         let amount = value.formatted(.number.locale(Locale(identifier: "en_US")).precision(.fractionLength(2...4)))
         return currency + amount

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Panel: View {
     let store: Store
+    let screenHeight: CGFloat
     let preferences: () -> Void
 
     var body: some View {
@@ -30,8 +31,8 @@ struct Panel: View {
                     .disabled(store.fetching || store.choices.menu.isEmpty)
             }
             Divider()
-            if store.choices.menu.isEmpty || (store.rotation == nil && store.choices.stocks.isEmpty) {
-                Button(tr("Open Settings to add stocks or crypto", "打开设置，添加股票或代币"), action: preferences).buttonStyle(.borderedProminent)
+            if store.choices.menu.isEmpty || (store.rotation == nil && store.choices.stocks.isEmpty && store.choices.forexIDs.isEmpty) {
+                Button(tr("Open Settings to add items", "打开设置，添加自选"), action: preferences).buttonStyle(.borderedProminent)
                     .padding(.vertical)
             } else {
                 HStack {
@@ -51,7 +52,10 @@ struct Panel: View {
                                 .contentShape(Rectangle())
                                 .contextMenu {
                                     Text("\(coin.displaySymbol) · \(coin.source)")
-                                    if let cap = coin.marketCapUSD(store.quotes[id], rates: store.rates) {
+                                    if coin.isForex {
+                                        Text("fxapi.app · " + (store.quotes[id]?.timestamp ?? "—"))
+                                        Text(tr("Change vs. previous day (UTC)", "对比前一日参考价（UTC）"))
+                                    } else if let cap = coin.marketCapUSD(store.quotes[id], rates: store.rates) {
                                         Text(tr("Market cap ≈ ", "市值约 ") + cap.formatted(.currency(code: "USD").precision(.fractionLength(0))))
                                         if coin.currencyCode != "USD" { Text(tr("FX rate as of ", "汇率日期 ") + store.rates.date) }
                                     } else {
@@ -66,7 +70,7 @@ struct Panel: View {
                                 }
                         }
                     }
-                }.frame(height: CGFloat(min(14, store.choices.menu.count)) * 26)
+                }.frame(height: PanelPlacement.listHeight(count: store.choices.menu.count, screenHeight: screenHeight))
             }
             if let warning = store.rateWarning, !store.choices.customOrder,
                store.choices.byMarketCap || store.order == .market,
@@ -123,16 +127,16 @@ struct QuoteRow: View {
                     Text(coin.display(quote))
                         .fontWeight(.semibold).foregroundStyle(color)
                         .frame(width: 100, alignment: .trailing)
-                    Text(quote?.change.map { String(format: "%+.1f%%", $0) } ?? "—")
+                    Text(quote?.change.map { String(format: coin.isForex ? "%+.2f%%" : "%+.1f%%", $0) } ?? "—")
                         .foregroundStyle(color).frame(width: 66, alignment: .trailing)
                 }
                 .font(.system(size: 12, design: .monospaced)).lineLimit(1)
-                .padding(.horizontal, 5).frame(height: 26)
+                .padding(.horizontal, 5).frame(height: PanelPlacement.rowHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityValue(pinned ? tr("Pinned to menu bar", "已在菜单栏显示") : tr("Not pinned to menu bar", "未在菜单栏显示"))
-            .help("\(coin.source) · \(coin.rowName) · \(coin.exchange == nil ? price(quote?.value) : coin.display(quote)) \(quote?.timestamp ?? "")")
+            .help("\(coin.source) · \(coin.rowName) · \(coin.isCrypto ? price(quote?.value) : coin.display(quote)) \(quote?.timestamp ?? "")")
         }
         .background(Color.accentColor.opacity(targeted ? 0.32 : hovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 5))
         .onHover { hovered = $0 }

@@ -44,6 +44,6 @@ extension Coin {
     }
 
     func marketCapUSD(_ quote: Quote?, rates: ExchangeRates) -> Double? {
-        rates.usd(quote?.capitalization, currency: currencyCode)
+        isForex ? nil : rates.usd(quote?.capitalization, currency: currencyCode)
     }
 }

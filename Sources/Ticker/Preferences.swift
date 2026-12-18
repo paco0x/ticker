@@ -19,9 +19,17 @@ struct Preferences: View {
 
     private var results: [Coin] {
         if selectedOnly { return local.filter(source.includes) }
+        if source == .forex { return Coin.search(search, in: Forex.catalog) }
         if source == .crypto { return local }
         let stocks = remote.map { $0.named(using: store.usNames, fallback: store.quotes[$0.id]?.englishName) }
-        if source == .all { return Coin.combined(local: local, remote: stocks, query: stockQuery) }
+        if source == .all {
+            let pairs = Coin.search(search, in: Forex.catalog)
+            if !search.isEmpty && stockQuery.isEmpty { return pairs + local }
+            let combined = Coin.combined(local: local, remote: stocks, query: stockQuery)
+            if search.isEmpty { return combined + pairs }
+            let exact = combined.prefix { $0.symbol.uppercased() == search.uppercased() }
+            return Array(exact) + pairs + combined.dropFirst(exact.count)
+        }
         if stockQuery.isEmpty { return store.menuCoins.filter(source.includes) }
         return stocks.filter(source.includes)
     }
@@ -33,6 +41,7 @@ struct Preferences: View {
         case .us: return tr("Enter a US stock name or symbol, such as AAPL", "输入美股名称或代码，例如 AAPL")
         case .hk: return tr("Enter a Hong Kong stock name or code, such as 00700", "输入港股名称或代码，例如 00700")
         case .mainland: return tr("Enter an A-share name or code, such as 600519", "输入 A 股名称或代码，例如 600519")
+        case .forex: return tr("No currency pairs", "暂无外汇货币对")
         case .crypto: return tr("Add a CoinGecko key to load cryptocurrencies", "添加 CoinGecko 密钥同步代币")
         case .all: return tr("Search for a stock or add a CoinGecko key to load cryptocurrencies", "输入股票名称或代码，或添加 CoinGecko 密钥同步代币")
         }
@@ -149,7 +158,7 @@ struct Preferences: View {
                     ForEach(SearchSource.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .frame(width: 184)
-                .help(tr("Crypto and Selected searches stay on this Mac. Other searches send your query to Tencent Finance.", "选加密货币或查看已选时只在本机搜索，其他来源会向腾讯行情查询股票"))
+                .help(tr("Crypto, Forex and Selected searches stay on this Mac. Stock searches go to Tencent Finance.", "加密货币、外汇和已选仅在本机搜索。股票搜索会查询腾讯行情"))
                 .onChange(of: source) { limit = 150 }
             }.task(id: stockQuery) { await searchStocks(stockQuery) }
             if let stockError { Text(stockError).font(.caption).foregroundStyle(.orange) }
@@ -163,7 +172,7 @@ struct Preferences: View {
                             Text(coin.displaySymbol).bold().frame(width: 72, alignment: .leading)
                             VStack(alignment: .leading) {
                                 Text(coin.displayName)
-                                Text(coin.exchange == nil ? coin.id : (coin.exchange == .hk ? coin.symbol + " · " : "") + tr("Tencent Finance · ", "腾讯行情 · ") + coin.currency).font(.caption).foregroundStyle(.secondary)
+                                Text(coin.detail).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .lineLimit(1)
@@ -192,7 +201,9 @@ struct Preferences: View {
                 Button(tr("Show more (\(limit) of \(matches.count))", "显示更多（已显示 \(limit) / \(matches.count)）")) { limit += 150 }
                     .buttonStyle(.link)
             }
-            Text(tr("Click a name or checkbox to add it to your watchlist. Tencent stock quotes may be delayed.", "点击名称或勾选框加入自选。股票由腾讯行情提供，报价可能延迟。"))
+            Text(source == .forex
+                 ? tr("fxapi.app · Rates may be delayed. Change is relative to the previous UTC day.", "fxapi.app · 汇率可能延迟，涨跌幅相对前一日（UTC）参考价。")
+                 : tr("Click a name or checkbox to add it to your watchlist. Tencent stock quotes may be delayed.", "点击名称或勾选框加入自选。股票由腾讯行情提供，报价可能延迟。"))
                 .font(.caption).foregroundStyle(.secondary)
         }.padding(20).frame(width: 704, height: 650)
             .environment(\.locale, LanguageSettings.shared.locale)
@@ -214,7 +225,7 @@ private struct SearchInput: View {
     @State private var input = ""
 
     var body: some View {
-        TextField(tr("Search by name or symbol, e.g. BTC, AAPL, 00700", "搜索代币或股票，如 BTC、AAPL、00700、茅台"), text: $input)
+        TextField(tr("Search by name or symbol, e.g. BTC, AAPL, USD/CNY", "搜索代币、股票或外汇，如 BTC、AAPL、USD/CNY"), text: $input)
             .textFieldStyle(.roundedBorder)
             .onSubmit { query = input }
             .task(id: input) {

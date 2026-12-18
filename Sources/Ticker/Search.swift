@@ -11,7 +11,12 @@ extension Coin {
         var details = [Coin]()
         for coin in coins {
             let ticker = coin.symbol.lowercased()
-            let label = coin.exchange == .hk ? coin.displaySymbol.lowercased() : ticker
+            let label = coin.isForex ? Forex.compact(ticker).lowercased()
+                : coin.exchange == .hk ? coin.displaySymbol.lowercased() : ticker
+            if coin.isForex && label == Forex.compact(term).lowercased() {
+                exact.append(coin)
+                continue
+            }
             if ticker == term || label == term {
                 exact.append(coin)
             } else if ticker.hasPrefix(term) || label.hasPrefix(term) {
@@ -63,11 +68,12 @@ extension Coin {
 }
 
 enum SearchSource: CaseIterable, Sendable {
-    case all, crypto, us, hk, mainland
+    case all, crypto, forex, us, hk, mainland
 
     var title: String {
         switch self {
         case .all: tr("All", "全部")
+        case .forex: tr("Forex", "外汇")
         case .crypto: tr("Crypto", "加密货币")
         case .us: tr("US stocks", "美股")
         case .hk: tr("Hong Kong", "港股")
@@ -76,7 +82,8 @@ enum SearchSource: CaseIterable, Sendable {
     }
 
     func includes(_ item: Coin) -> Bool {
-        switch item.exchange {
+        if item.isForex { return self == .all || self == .forex }
+        return switch item.exchange {
         case nil: self == .all || self == .crypto
         case .nasdaq, .nyse, .us: self == .all || self == .us
         case .hk: self == .all || self == .hk
@@ -85,7 +92,11 @@ enum SearchSource: CaseIterable, Sendable {
     }
 
     func stockQuery(_ query: String, selectedOnly: Bool) -> String {
-        guard !selectedOnly, self != .crypto else { return "" }
+        guard !selectedOnly, self != .crypto, self != .forex else { return "" }
+        let compact = Forex.compact(query)
+        if self == .all && Forex.catalog.contains(where: { Forex.compact($0.symbol) == compact || $0.alias == query }) {
+            return ""
+        }
         return query.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

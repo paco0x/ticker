@@ -13,7 +13,7 @@ enum SymbolStyle: String, Codable, CaseIterable {
 
     func label(for coin: Coin) -> String {
         let ticker = coin.displaySymbol
-        if coin.exchange != nil { return ticker }
+        if !coin.isCrypto { return ticker }
         switch self {
         case .short:
             switch coin.id {

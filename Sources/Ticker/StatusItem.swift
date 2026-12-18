@@ -14,6 +14,7 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private lazy var store = Store()
     private lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
+    private var primaryClicks = PrimaryClickTracker()
     private var localMonitor: Any?
     private var globalMonitor: Any?
     private lazy var settings: NSWindow = {
@@ -62,9 +63,6 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .applicationDefined
         popover.animates = false
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: Panel(store: store) { [weak self] in
-            self?.openSettings()
-        })
         item.button?.target = self
         item.button?.action = #selector(statusClick)
         item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
@@ -95,6 +93,8 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let event = NSApp.currentEvent
         let secondary = event?.type == .rightMouseDown ||
             (event?.type == .leftMouseDown && event?.modifierFlags.contains(.control) == true)
+        if !secondary, let event, event.type == .leftMouseDown,
+           !primaryClicks.claim(event.timestamp) { return }
         switch StatusClick.action(secondary: secondary, shown: popover.isShown) {
         case .shortcuts:
             if popover.isShown { popover.performClose(nil) }
@@ -104,6 +104,12 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.performClose(nil)
         case .open:
             button.window?.layoutIfNeeded()
+            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+                ?? button.window?.screen ?? NSScreen.main
+            let height = screen?.visibleFrame.height ?? 800
+            popover.contentViewController = NSHostingController(rootView: Panel(store: store, screenHeight: height) { [weak self] in
+                self?.openSettings()
+            })
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
     }
@@ -162,9 +168,16 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // Only the button action may toggle the panel for these events.
     private func hitsStatusButton(_ event: NSEvent) -> Bool {
         guard let button = item.button, let bar = button.window else { return false }
+        if event.window === bar { return true }
         let frame = bar.convertToScreen(button.convert(button.bounds, to: nil))
         let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
         return frame.contains(point) || frame.contains(NSEvent.mouseLocation)
+    }
+
+    private func dismissForOutsideClick(_ event: NSEvent) {
+        guard popover.isShown else { return }
+        if event.type == .leftMouseDown, !primaryClicks.claim(event.timestamp) { return }
+        popover.performClose(nil)
     }
 
     func popoverShouldDetach(_ popover: NSPopover) -> Bool { false }
@@ -181,7 +194,7 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let mouse: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouse) { [weak self] event in
             guard let self, !self.hitsStatusButton(event) else { return }
-            self.popover.performClose(nil)
+            self.dismissForOutsideClick(event)
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: mouse.union(.keyDown)) { [weak self] event in
             guard let self, self.popover.isShown else { return event }
@@ -198,7 +211,7 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // Sort and context menus may have their own AppKit windows.
             if let target, target === panel || target.parent === panel ||
                 target.level.rawValue >= NSWindow.Level.popUpMenu.rawValue { return event }
-            self.popover.performClose(nil)
+            self.dismissForOutsideClick(event)
             return event
         }
     }
@@ -226,11 +239,30 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 }
 
 enum PanelPlacement {
+    static let rowHeight: CGFloat = 26
+
+    static func listHeight(count: Int, screenHeight: CGFloat) -> CGFloat {
+        let rows = max(1, Int((screenHeight / 2 / rowHeight).rounded()))
+        return CGFloat(min(count, rows)) * rowHeight
+    }
+
     static func origin(frame: CGRect, anchor: CGRect, visible: CGRect) -> CGPoint {
         let top = min(anchor.minY, visible.maxY)
         let x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
         let y = min(top - frame.height, max(visible.minY, frame.minY))
         return CGPoint(x: x, y: y)
+    }
+}
+
+// A menu-bar press may reach an outside-click monitor and the button action
+// in either order. Only one of them should change the popover for that press.
+struct PrimaryClickTracker {
+    private var lastTimestamp: TimeInterval?
+
+    mutating func claim(_ timestamp: TimeInterval) -> Bool {
+        if let lastTimestamp, timestamp <= lastTimestamp { return false }
+        lastTimestamp = timestamp
+        return true
     }
 }
 
