@@ -2,12 +2,10 @@ import SwiftUI
 
 struct Preferences: View {
     @Bindable var store: Store
-    @State private var key = ""
-    @State private var plan = Plan.demo
+    @State private var managingKeys = false
     @State private var search = ""
     @State private var selectedOnly = false
 
-    var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     @State private var local: [Coin] = []
     @State private var remote: [Coin] = []
@@ -83,21 +81,17 @@ struct Preferences: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Label("CoinGecko", systemImage: "key").font(.headline)
-                if let account = store.account {
-                    Text("\(account.plan.rawValue) 密钥已保存").font(.caption).foregroundStyle(.secondary)
-                    Button("移除") { store.save(nil); key = "" }.buttonStyle(.link)
+                if store.vaultError != nil {
+                    Text("钥匙串未解锁").foregroundStyle(.orange)
+                } else if let first = store.accounts.first {
+                    Text(store.accounts.count == 1 ? "\(first.plan.rawValue)  \(first.masked)" : "\(store.accounts.count) 把密钥 · 轮询")
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 Link("获取 API Key ↗", destination: URL(string: "https://www.coingecko.com/en/api")!)
-            }
-            HStack {
-                Picker("套餐", selection: $plan) {
-                    ForEach(Plan.allCases, id: \.self) { Text($0.rawValue) }
-                }.labelsHidden().frame(width: 90)
-                SecureField(store.account == nil ? "CoinGecko API Key" : "输入新密钥以替换", text: $key)
-                    .onSubmit { save() }
-                Button("保存并同步") { save() }.disabled(trimmed.isEmpty).buttonStyle(.borderedProminent)
-            }
+                Button("管理密钥…") { managingKeys = true }
+                    .buttonStyle(.borderedProminent)
+            }.sheet(isPresented: $managingKeys) { KeyManager(store: store) }
             HStack {
                 Picker("刷新间隔", selection: $store.choices.seconds) {
                     ForEach([30, 60, 120, 300, 600, 900, 1800, 3600], id: \.self) { seconds in
@@ -130,7 +124,7 @@ struct Preferences: View {
                     ProgressView().controlSize(.small).help("正在同步代币或排名")
                 }
                 Button { store.sync() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).disabled(store.syncing || store.account == nil).help("重新同步代币列表")
+                    .buttonStyle(.borderless).disabled(store.syncing || store.rotation == nil).help("重新同步代币列表")
                 Spacer()
                 Picker("排序", selection: $store.order) {
                     ForEach(CoinOrder.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -193,7 +187,7 @@ struct Preferences: View {
             Text("点击名称或勾选框加入自选。股票由腾讯行情提供，报价可能延迟。")
                 .font(.caption).foregroundStyle(.secondary)
         }.padding(20).frame(width: 660, height: 640)
-            .onAppear { plan = store.account?.plan ?? .demo; store.refreshExpiredOrder() }
+            .onAppear { store.refreshExpiredOrder() }
     }
 
     private func selection(for coin: Coin) -> Binding<Bool> {
@@ -203,11 +197,6 @@ struct Preferences: View {
         )
     }
 
-    func save() {
-        guard !trimmed.isEmpty else { return }
-        store.save(Account(plan: plan, key: trimmed))
-        if store.catalogError == nil { key = "" }
-    }
 }
 
 // Only this view observes individual keystrokes.

@@ -30,7 +30,7 @@ struct Panel: View {
                     .disabled(store.fetching || store.choices.menu.isEmpty)
             }
             Divider()
-            if store.choices.menu.isEmpty || (store.account == nil && store.choices.stocks.isEmpty) {
+            if store.choices.menu.isEmpty || (store.rotation == nil && store.choices.stocks.isEmpty) {
                 Button("打开设置，添加股票或代币", action: preferences).buttonStyle(.borderedProminent)
                     .padding(.vertical)
             } else {

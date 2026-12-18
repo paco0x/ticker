@@ -277,3 +277,37 @@ import Testing
     choices.followCatalog()
     #expect(!choices.customOrder && !choices.byMarketCap)
 }
+
+@Test func multipleKeysRoundRobin() async throws {
+    let accounts = [Account(plan: .demo, key: "demo-first"), Account(plan: .demo, key: "demo-second"),
+                    Account(plan: .pro, key: "pro-third")]
+    #expect(try Vault.decode(JSONEncoder().encode(accounts[0])) == [accounts[0]])
+    #expect(try Vault.decode(JSONEncoder().encode(accounts)) == accounts)
+    #expect(KeyRotation([]) == nil)
+    let rotation = try #require(KeyRotation(accounts))
+    for expected in accounts + accounts {
+        let actual = try await rotation.next()
+        #expect(actual == expected)
+        let req = Gecko.shared.request(actual, ids: ["bitcoin"])
+        #expect(req.value(forHTTPHeaderField: expected.plan == .pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key") == expected.key)
+        #expect(!actual.masked.contains(actual.key))
+    }
+    let concurrent = try #require(KeyRotation(accounts))
+    let counts = try await withThrowingTaskGroup(of: String.self) { group in
+        for _ in 0..<60 { group.addTask { try await concurrent.next().key } }
+        var counts = [String: Int]()
+        for try await key in group { counts[key, default: 0] += 1 }
+        return counts
+    }
+    #expect(accounts.allSatisfy { counts[$0.key] == 20 })
+}
+
+@Test func panelPlacementOnSecondaryDisplay() {
+    let visible = CGRect(x: -1600, y: 20, width: 1600, height: 940)
+    let anchor = CGRect(x: -160, y: 960, width: 130, height: 25)
+    let frame = CGRect(x: -270, y: 570, width: 456, height: 510)
+    let origin = PanelPlacement.origin(frame: frame, anchor: anchor, visible: visible)
+    #expect(origin == CGPoint(x: -456, y: 450))
+    let normal = CGRect(x: -620, y: 450, width: 456, height: 510)
+    #expect(PanelPlacement.origin(frame: normal, anchor: anchor, visible: visible) == normal.origin)
+}

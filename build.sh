@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version=${VERSION:-0.4.5}
+version=${VERSION:-0.4.6}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
 flags=(-c release --scratch-path .build/universal --arch arm64 --arch x86_64)
 swift build "${flags[@]}"

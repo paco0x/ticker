@@ -34,9 +34,28 @@ enum Plan: String, Codable, CaseIterable {
     case demo = "Demo", pro = "Pro"
 }
 
-struct Account: Codable, Sendable {
+struct Account: Codable, Sendable, Equatable {
     let plan: Plan
     let key: String
+
+    var masked: String { "••••••••" + (key.count > 8 ? String(key.suffix(4)) : "") }
+}
+
+// One cursor shared across catalog, market pages and price batches.
+actor KeyRotation {
+    nonisolated let accounts: [Account]
+    private var cursor = 0
+
+    init?(_ accounts: [Account]) {
+        guard !accounts.isEmpty else { return nil }
+        self.accounts = accounts
+    }
+
+    func next() throws -> Account {
+        try Task.checkCancellation()
+        defer { cursor = (cursor + 1) % accounts.count }
+        return accounts[cursor]
+    }
 }
 
 struct Issue: LocalizedError {
@@ -55,24 +74,30 @@ enum Vault {
         if status != errSecSuccess { throw Issue("无法访问钥匙串（\(status)）") }
     }
 
-    static func read() throws -> Account? {
+    static func decode(_ data: Data) throws -> [Account] {
+        let decoder = JSONDecoder()
+        if let legacy = try? decoder.decode(Account.self, from: data) { return [legacy] }
+        return try decoder.decode([Account].self, from: data)
+    }
+
+    static func read() throws -> [Account] {
         var request = query
         request[kSecReturnData as String] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
+        if status == errSecItemNotFound { return [] }
         try check(status)
         guard let data = result as? Data else { throw Issue("无法读取密钥") }
-        return try JSONDecoder().decode(Account.self, from: data)
+        return try decode(data)
     }
 
-    static func store(_ account: Account?) throws {
-        guard let account else {
+    static func store(_ accounts: [Account]) throws {
+        if accounts.isEmpty {
             let status = SecItemDelete(query as CFDictionary)
             if status != errSecItemNotFound { try check(status) }
             return
         }
-        let fields = [kSecValueData as String: try JSONEncoder().encode(account)]
+        let fields = [kSecValueData as String: try JSONEncoder().encode(accounts)]
         let status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
         if status == errSecItemNotFound {
             try check(SecItemAdd(query.merging(fields) { _, new in new } as CFDictionary, nil))
@@ -114,20 +139,20 @@ final class Gecko: NSObject, URLSessionTaskDelegate {
         }
     }
 
-    func catalog(_ account: Account, cache: URL) async throws -> [Coin] {
-        let coins: [Coin] = try await load(request(account))
+    func catalog(_ keys: KeyRotation, cache: URL) async throws -> [Coin] {
+        let coins: [Coin] = try await load(request(keys.next()))
         guard !coins.isEmpty else { throw Issue("代币列表为空") }
         try Task.checkCancellation()
         try? JSONEncoder().encode(coins).write(to: cache, options: .atomic)
         return coins
     }
 
-    func prices(_ account: Account, ids: [String]) async throws -> [String: Quote] {
+    func prices(_ keys: KeyRotation, ids: [String]) async throws -> [String: Quote] {
         var results = [String: Quote]()
         for start in stride(from: 0, to: ids.count, by: 50) {
             try Task.checkCancellation()
             let batch = Array(ids.dropFirst(start).prefix(50))
-            let quotes: [String: Quote] = try await load(request(account, ids: batch))
+            let quotes: [String: Quote] = try await load(request(keys.next(), ids: batch))
             results.merge(quotes) { _, new in new }
         }
         return results

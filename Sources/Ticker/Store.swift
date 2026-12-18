@@ -81,7 +81,9 @@ struct Choices: Codable {
 
 @MainActor @Observable
 final class Store {
-    private(set) var account: Account?
+    private(set) var rotation: KeyRotation?
+    private(set) var vaultError: String?
+    var accounts: [Account] { rotation?.accounts ?? [] }
     private(set) var coins: [Coin] = []
     private(set) var revision = 0
     private(set) var ranking = false
@@ -172,7 +174,7 @@ final class Store {
            let saved = try? JSONDecoder().decode(Choices.self, from: data) { choices = saved }
         if let data = try? Data(contentsOf: cache),
            let cached = try? JSONDecoder().decode([Coin].self, from: data) { install(cached) }
-        do { account = try Vault.read() } catch { catalogError = error.localizedDescription }
+        readKeys()
         let date = try? cache.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         if coins.isEmpty || (date ?? .distantPast).timeIntervalSinceNow < -86400 { sync() }
         else { syncRanks() }
@@ -202,7 +204,7 @@ final class Store {
     }
 
     var title: String {
-        let pinned = choices.pinned(in: menuCoins).filter { $0.exchange != nil || account != nil }
+        let pinned = choices.pinned(in: menuCoins).filter { $0.exchange != nil || rotation != nil }
         guard !pinned.isEmpty else { return "" }
         return (priceError == nil ? "" : "⚠︎ ") + pinned.map {
             "\(appearance.style.label(for: $0)) \($0.display(quotes[$0.id], bar: true))"
@@ -216,7 +218,7 @@ final class Store {
     }
 
     func refreshExpiredOrder() {
-        if account != nil, order != .symbol, !ranking, rankError == nil, rankings.started.timeIntervalSinceNow <= -order.lifetime {
+        if rotation != nil, order != .symbol, !ranking, rankError == nil, rankings.started.timeIntervalSinceNow <= -order.lifetime {
             syncRanks()
         }
     }
@@ -230,7 +232,7 @@ final class Store {
         guard mode != .symbol else { rankings = Rankings(); return }
         let cached = (try? Data(contentsOf: mode.cache)).flatMap { try? JSONDecoder().decode(Rankings.self, from: $0) }
         rankings = cached ?? Rankings()
-        guard let account else { return }
+        guard let rotation else { return }
         var snapshot = rankings.started.timeIntervalSinceNow > -mode.lifetime ? rankings : Rankings()
         guard !snapshot.complete else { return }
         ranking = true
@@ -239,7 +241,7 @@ final class Store {
             while !snapshot.complete {
                 do {
                     if snapshot.nextPage > 1 { try await Task.sleep(for: .seconds(3)) }
-                    snapshot = try await Gecko.shared.page(account, snapshot: snapshot, order: mode)
+                    snapshot = try await Gecko.shared.page(rotation, snapshot: snapshot, order: mode)
                     try Task.checkCancellation()
                 } catch {
                     guard !Task.isCancelled else { return }
@@ -254,11 +256,28 @@ final class Store {
         }
     }
 
-    func save(_ new: Account?) {
-        do { try Vault.store(new) } catch { catalogError = error.localizedDescription; return }
-        account = new
-        quotes = [:]
+    private func readKeys() {
+        do {
+            rotation = KeyRotation(try Vault.read())
+            vaultError = nil
+        } catch { vaultError = error.localizedDescription }
+    }
+
+    func retryVault() {
+        readKeys()
+        if vaultError == nil { sync(); refresh() }
+    }
+
+    func saveKeys(_ updatedKeys: [Account]) throws {
+        guard vaultError == nil else { throw Issue("请先重新读取钥匙串") }
+        guard Set(updatedKeys.map(\.key)).count == updatedKeys.count else {
+            throw Issue("这个 API Key 已经添加过了")
+        }
+        try Vault.store(updatedKeys)
+        rotation = KeyRotation(updatedKeys)
+        quotes = quotes.filter { $0.key.hasPrefix("stock:") }
         updated = nil
+        rankError = nil
         sync()
         refresh()
     }
@@ -269,11 +288,11 @@ final class Store {
         catalogTask?.cancel()
         syncing = false
         catalogError = nil
-        guard let account else { return }
+        guard let rotation else { return }
         syncing = true
         catalogTask = Task {
             do {
-                let list = try await Gecko.shared.catalog(account, cache: cache)
+                let list = try await Gecko.shared.catalog(rotation, cache: cache)
                 guard !Task.isCancelled else { return }
                 install(list)
             } catch {
@@ -291,8 +310,8 @@ final class Store {
         priceError = nil
         let stocks = choices.menu.filter { $0.hasPrefix("stock:") }
         let crypto = choices.menu.filter { !$0.hasPrefix("stock:") }
-        let account = self.account
-        guard !stocks.isEmpty || (account != nil && !crypto.isEmpty) else { updated = nil; quotes = [:]; return }
+        let rotation = self.rotation
+        guard !stocks.isEmpty || (rotation != nil && !crypto.isEmpty) else { updated = nil; quotes = [:]; return }
         priceTask = Task {
             if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
             while !Task.isCancelled {
@@ -303,8 +322,8 @@ final class Store {
                 var errors = [String]()
                 var next = [String: Quote]()
                 async let stockResult = Stocks.prices(stocks)
-                if let account, !crypto.isEmpty {
-                    do { next = try await Gecko.shared.prices(account, ids: crypto) }
+                if let rotation, !crypto.isEmpty {
+                    do { next = try await Gecko.shared.prices(rotation, ids: crypto) }
                     catch {
                         errors.append("CoinGecko 更新失败，保留旧报价 · " + error.localizedDescription)
                         for id in crypto { next[id] = quotes[id] }

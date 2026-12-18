@@ -81,8 +81,8 @@ extension Gecko {
         return req
     }
 
-    func page(_ account: Account, snapshot: Rankings, order: CoinOrder) async throws -> Rankings {
-        let rows: [MarketRow] = try await load(markets(account, page: snapshot.nextPage, order: order))
+    func page(_ keys: KeyRotation, snapshot: Rankings, order: CoinOrder) async throws -> Rankings {
+        let rows: [MarketRow] = try await load(markets(keys.next(), page: snapshot.nextPage, order: order))
         try Task.checkCancellation()
         var next = snapshot
         next.append(rows, order: order)
