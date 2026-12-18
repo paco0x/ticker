@@ -228,7 +228,7 @@ import Testing
     #expect(hk.id == "stock:hk02015" && hk.symbol == "02015")
     #expect(hk.currency == "HK$" && us.currency == "$")
     #expect(SymbolStyle.short.label(for: hk) == "LI")
-    #expect(Exchange.hk.stock("00005", name: "汇丰控股").displaySymbol == "汇丰控股")
+    #expect(Exchange.hk.stock("00005", name: "汇丰控股").hkSymbol(in: .chinese) == "汇丰控股")
     for term in ["LI", "li", "02015", "理想"] {
         #expect(Coin.search(term, in: [hk]).first?.id == hk.id)
     }
@@ -317,4 +317,38 @@ import Testing
     #expect(StatusClick.action(secondary: false, shown: true) == .close)
     #expect(StatusClick.action(secondary: true, shown: false) == .shortcuts)
     #expect(StatusClick.action(secondary: true, shown: true) == .shortcuts)
+}
+
+@Test func languageSelection() {
+    #expect(AppLanguage.system.resolve(["zh-Hant-HK"]) == .chinese)
+    #expect(AppLanguage.system.resolve(["zh-Hans-CN"]) == .chinese)
+    #expect(AppLanguage.system.resolve(["en-GB"]) == .english)
+    #expect(AppLanguage.system.resolve(["de-DE"]) == .english)
+    #expect(AppLanguage.system.resolve([]) == .english)
+    #expect(AppLanguage.chinese.resolve(["en-US"]) == .chinese)
+    #expect(AppLanguage.english.resolve(["zh-CN"]) == .english)
+}
+
+@Test func localizedStocks() {
+    let hk = Exchange.hk.stock("00700", name: "腾讯控股")
+    #expect(hk.displayName(in: .english) == "Tencent")
+    #expect(hk.hkSymbol(in: .chinese) == "腾讯")
+    #expect(hk.hkSymbol(in: .english) == "Tencent")
+    #expect(Coin.search("腾讯", in: [hk]).first?.id == hk.id)
+    let stock = Exchange.sh.stock("600519", name: "贵州茅台")
+    #expect(stock.displayName(in: .english).hasPrefix("Gui"))
+    #expect(stock.displayName(in: .chinese) == stock.name)
+}
+
+@Test func languagePersistence() {
+    let key = UUID().uuidString
+    defer { UserDefaults.standard.removeObject(forKey: key) }
+    let settings = LanguageSettings(key: key)
+    #expect(settings.preference == .system)
+    settings.preference = .chinese
+    #expect(LanguageSettings(key: key).resolved.text("Settings", "设置") == "设置")
+    settings.preference = .english
+    #expect(LanguageSettings(key: key).resolved.text("Settings", "设置") == "Settings")
+    settings.preference = .system
+    #expect(LanguageSettings(key: key).preference == .system)
 }

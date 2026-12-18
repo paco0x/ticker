@@ -6,13 +6,13 @@ struct LoginItem: View {
     @State private var failure: String?
 
     var body: some View {
-        HStack {
-            Toggle("登录时自动启动", isOn: Binding(
+        VStack(alignment: .leading) {
+            Toggle(tr("Launch at login", "登录时自动启动"), isOn: Binding(
                 get: { status == .enabled },
                 set: { setEnabled($0) }
             )).toggleStyle(.switch).controlSize(.small)
             if status == .requiresApproval {
-                Button("前往登录项允许") { SMAppService.openSystemSettingsLoginItems() }
+                Button(tr("Allow in Login Items", "前往登录项允许")) { SMAppService.openSystemSettingsLoginItems() }
                     .buttonStyle(.link)
             }
         }
@@ -20,12 +20,12 @@ struct LoginItem: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             status = SMAppService.mainApp.status
         }
-        .alert("无法更改登录项", isPresented: Binding(
+        .alert(tr("Could not update login item", "无法更改登录项"), isPresented: Binding(
             get: { failure != nil },
             set: { if !$0 { failure = nil } }
         )) {
-            Button("打开系统设置") { SMAppService.openSystemSettingsLoginItems() }
-            Button("好", role: .cancel) {}
+            Button(tr("Open System Settings", "打开系统设置")) { SMAppService.openSystemSettingsLoginItems() }
+            Button(tr("OK", "好"), role: .cancel) {}
         } message: { Text(failure ?? "") }
     }
 

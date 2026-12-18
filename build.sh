@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version=${VERSION:-0.4.7}
+version=${VERSION:-0.5.0}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
 flags=(-c release --scratch-path .build/universal --arch arm64 --arch x86_64)
 swift build "${flags[@]}"
@@ -32,6 +32,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.paco.CoinTicker</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string></array>
 <key>CFBundleName</key><string>Ticker</string>
 <key>CFBundleExecutable</key><string>Ticker</string>
 <key>CFBundleIconFile</key><string>Ticker.icns</string>

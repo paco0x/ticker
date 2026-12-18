@@ -6,13 +6,13 @@ enum Exchange: String, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .nasdaq: "纳斯达克"
-        case .nyse: "纽交所"
-        case .us: "美股"
-        case .hk: "港股"
-        case .sh: "A 股 · 沪"
-        case .sz: "A 股 · 深"
-        case .bj: "A 股 · 北"
+        case .nasdaq: tr("Nasdaq", "纳斯达克")
+        case .nyse: tr("NYSE", "纽交所")
+        case .us: tr("US stocks", "美股")
+        case .hk: tr("Hong Kong", "港股")
+        case .sh: tr("Shanghai", "A 股 · 沪")
+        case .sz: tr("Shenzhen", "A 股 · 深")
+        case .bj: tr("Beijing", "A 股 · 北")
         }
     }
 
@@ -37,16 +37,46 @@ extension Coin {
         "03690": "美团", "01211": "BYD"
     ]
 
+    private static let hkEnglishNames = [
+        "02015": "Li Auto", "09866": "NIO", "09868": "XPeng", "09988": "Alibaba",
+        "09618": "JD.com", "09888": "Baidu", "09999": "NetEase", "09626": "Bilibili",
+        "09961": "Trip.com", "01024": "Kuaishou", "01810": "Xiaomi", "00700": "Tencent",
+        "03690": "Meituan", "01211": "BYD", "00005": "HSBC"
+    ]
+
+    var displayName: String {
+        guard exchange != nil else { return name }
+        return displayName(in: LanguageSettings.shared.resolved)
+    }
+
+    func displayName(in language: AppLanguage) -> String {
+        guard language == .english, let exchange, exchange.prefix != "us" else { return name }
+        if exchange == .hk, let english = Self.hkEnglishNames[symbol] { return english }
+        guard name.contains(where: { !$0.isASCII }) else { return name }
+        return name.applyingTransform(.toLatin, reverse: false)?
+            .applyingTransform(.stripDiacritics, reverse: false)?.capitalized ?? symbol
+    }
+
     var displaySymbol: String {
         guard exchange == .hk else { return symbol.uppercased() }
-        if let label = Self.hkLabels[symbol] { return label }
-        let short = name.trimmingCharacters(in: .whitespaces)
+        return hkSymbol(in: LanguageSettings.shared.resolved)
+    }
+
+    func hkSymbol(in language: AppLanguage) -> String {
+        if let label = Self.hkLabels[symbol] {
+            if language == .english && !label.allSatisfy({ $0.isASCII }) {
+                return displayName(in: language)
+            }
+            return label
+        }
+        let short = displayName(in: language).trimmingCharacters(in: .whitespaces)
         return short.isEmpty ? symbol : String(short.prefix(4))
     }
 
     var rowName: String {
-        guard exchange == .hk else { return name }
-        return name == displaySymbol ? symbol : name + " · " + symbol
+        let title = displayName
+        guard exchange == .hk else { return title }
+        return title == displaySymbol ? symbol : title + " · " + symbol
     }
 
     var source: String { exchange?.label ?? "CoinGecko" }
@@ -69,7 +99,7 @@ extension Coin {
 enum Stocks {
     static func hints(_ text: String) throws -> [Coin] {
         guard let start = text.firstIndex(of: "\""), let end = text.lastIndex(of: "\""), start < end else {
-            throw Issue("股票搜索响应异常")
+            throw Issue(tr("Invalid stock search response", "股票搜索响应异常"))
         }
         let decoded = try JSONDecoder().decode(String.self, from: Data(text[start...end].utf8))
         var seen = Set<String>()
@@ -100,7 +130,7 @@ enum Stocks {
         let gb = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(CFStringEncoding(CFStringEncodings.GB_18030_2000.rawValue)))
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: gb) else {
-            throw Issue("股票行情响应异常")
+            throw Issue(tr("Invalid stock quote response", "股票行情响应异常"))
         }
         return text
     }
@@ -166,7 +196,7 @@ enum Stocks {
             let codes = ids.dropFirst(offset).prefix(40).map { String($0.dropFirst(6)) }
             guard codes.allSatisfy({ $0.range(of: "^(us|hk|sh|sz|bj)[A-Z0-9.-]{1,15}$", options: .regularExpression) != nil }),
                   let url = URL(string: "https://qt.gtimg.cn/q=" + codes.joined(separator: ",")) else {
-                throw Issue("股票代码格式错误")
+                throw Issue(tr("Invalid stock symbol", "股票代码格式错误"))
             }
             result.merge(try parse(await fetch(url))) { _, new in new }
         }

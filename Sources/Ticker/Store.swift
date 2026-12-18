@@ -6,7 +6,7 @@ struct Choices: Codable {
     private(set) var menu = ["bitcoin", "ethereum"]
     static let intervals = [30, 60, 120, 300, 600, 900, 1800, 3600]
     static func intervalLabel(_ seconds: Int) -> String {
-        seconds < 60 ? "30 秒" : "\(seconds / 60) 分钟"
+        seconds < 60 ? tr("30 sec", "30 秒") : tr("\(seconds / 60) min", "\(seconds / 60) 分钟")
     }
     var seconds = 300
     private(set) var stocks: [String: Coin] = [:]
@@ -121,7 +121,7 @@ final class Store {
                 rateWarning = nil
             } catch {
                 nextRateCheck = Date().addingTimeInterval(300)
-                rateWarning = rates.date.isEmpty ? "汇率暂不可用，非美元标的暂排在末尾" : "汇率更新失败，沿用 \(rates.date) 的汇率"
+                rateWarning = rates.date.isEmpty ? tr("Exchange rates unavailable. Non-USD items appear last.", "汇率暂不可用，非美元标的暂排在末尾") : tr("Could not refresh exchange rates. Using rates from \(rates.date).", "汇率更新失败，沿用 \(rates.date) 的汇率")
             }
         }
     }
@@ -249,7 +249,7 @@ final class Store {
                     try Task.checkCancellation()
                 } catch {
                     guard !Task.isCancelled else { return }
-                    rankError = "排名同步暂停，点击刷新重试。"
+                    rankError = tr("Rankings paused. Click refresh to retry.", "排名同步暂停，点击刷新重试。")
                     return
                 }
                 if snapshot.nextPage == 2 || snapshot.complete || snapshot.nextPage.isMultiple(of: 10) {
@@ -273,9 +273,9 @@ final class Store {
     }
 
     func saveKeys(_ updatedKeys: [Account]) throws {
-        guard vaultError == nil else { throw Issue("请先重新读取钥匙串") }
+        guard vaultError == nil else { throw Issue(tr("Retry Keychain access first.", "请先重新读取钥匙串")) }
         guard Set(updatedKeys.map(\.key)).count == updatedKeys.count else {
-            throw Issue("这个 API Key 已经添加过了")
+            throw Issue(tr("This API key is already saved.", "这个 API Key 已经添加过了"))
         }
         try Vault.store(updatedKeys)
         rotation = KeyRotation(updatedKeys)
@@ -329,16 +329,16 @@ final class Store {
                 if let rotation, !crypto.isEmpty {
                     do { next = try await Gecko.shared.prices(rotation, ids: crypto) }
                     catch {
-                        errors.append("CoinGecko 更新失败，保留旧报价 · " + error.localizedDescription)
+                        errors.append(tr("Showing previous CoinGecko prices · ", "CoinGecko 更新失败，保留旧报价 · ") + error.localizedDescription)
                         for id in crypto { next[id] = quotes[id] }
                     }
                 }
                 do {
                     let batch = try await stockResult
                     next.merge(batch) { _, new in new }
-                    if batch.count != stocks.count { errors.append("部分股票暂无报价") }
+                    if batch.count != stocks.count { errors.append(tr("Some stock quotes are unavailable.", "部分股票暂无报价")) }
                 } catch {
-                    errors.append("股票更新失败，保留旧报价 · " + error.localizedDescription)
+                    errors.append(tr("Showing previous stock prices · ", "股票更新失败，保留旧报价 · ") + error.localizedDescription)
                     for id in stocks { next[id] = quotes[id] }
                 }
                 guard !Task.isCancelled else { return }

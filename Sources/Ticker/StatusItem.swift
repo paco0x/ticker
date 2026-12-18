@@ -18,26 +18,46 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var globalMonitor: Any?
     private lazy var settings: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Preferences(store: store)))
-        window.title = "Ticker 设置"
+        window.title = tr("Ticker Settings", "Ticker 设置")
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.center()
         return window
     }()
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    private func installMenus() {
         let menu = NSMenu()
         let appMenu = NSMenu()
         menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
-        appMenu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "退出 Ticker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let edit = NSMenu(title: "编辑")
+        appMenu.addItem(withTitle: tr("Close Window", "关闭窗口"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: tr("Quit Ticker", "退出 Ticker"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let edit = NSMenu(title: tr("Edit", "编辑"))
         menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
-        edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: tr("Cut", "剪切"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: tr("Copy", "复制"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: tr("Paste", "粘贴"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: tr("Select All", "全选"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         NSApp.mainMenu = menu
+    }
+
+    private func observeLanguage() {
+        withObservationTracking {
+            _ = LanguageSettings.shared.resolved
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.installMenus()
+                self.settings.title = tr("Ticker Settings", "Ticker 设置")
+                self.observeLanguage()
+            }
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        installMenus()
+        observeLanguage()
+        NotificationCenter.default.addObserver(self, selector: #selector(systemLocaleChanged),
+            name: NSLocale.currentLocaleDidChangeNotification, object: nil)
 
         popover.behavior = .applicationDefined
         popover.animates = false
@@ -49,6 +69,10 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.action = #selector(statusClick)
         item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         updateTitle()
+    }
+
+    @objc private func systemLocaleChanged() {
+        LanguageSettings.shared.systemDidChange()
     }
 
     private func updateTitle() {
@@ -101,26 +125,26 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             return entry
         }
 
-        add("设置…", #selector(openSettings), to: menu).keyEquivalent = ","
+        add(tr("Settings…", "设置…"), #selector(openSettings), to: menu).keyEquivalent = ","
         menu.addItem(.separator())
-        add("立即刷新", #selector(refreshQuotes), to: menu).isEnabled =
+        add(tr("Refresh Now", "立即刷新"), #selector(refreshQuotes), to: menu).isEnabled =
             !store.fetching && !store.choices.menu.isEmpty
         let intervals = NSMenu()
-        menu.addItem(withTitle: "刷新间隔", action: nil, keyEquivalent: "").submenu = intervals
+        menu.addItem(withTitle: tr("Refresh interval", "刷新间隔"), action: nil, keyEquivalent: "").submenu = intervals
         for seconds in Choices.intervals {
             add(Choices.intervalLabel(seconds), #selector(changeInterval(_:)), to: intervals,
                 checked: store.choices.seconds == seconds).tag = seconds
         }
         let display = NSMenu()
-        menu.addItem(withTitle: "菜单栏显示", action: nil, keyEquivalent: "").submenu = display
+        menu.addItem(withTitle: tr("Menu Bar Display", "菜单栏显示"), action: nil, keyEquivalent: "").submenu = display
         for style in SymbolStyle.allCases {
             add(style.title, #selector(changeStyle(_:)), to: display,
                 checked: store.appearance.style == style).representedObject = style.rawValue
         }
         display.addItem(.separator())
-        add("加粗", #selector(toggleBold), to: display, checked: store.appearance.bold)
+        add(tr("Bold", "加粗"), #selector(toggleBold), to: display, checked: store.appearance.bold)
         menu.addItem(.separator())
-        add("退出 Ticker", #selector(quitTicker), to: menu).keyEquivalent = "q"
+        add(tr("Quit Ticker", "退出 Ticker"), #selector(quitTicker), to: menu).keyEquivalent = "q"
         return menu
     }
 

@@ -18,7 +18,8 @@ extension Coin {
                 prefixes.append(coin)
             } else if ticker.contains(term) || label.contains(term) {
                 partial.append(coin)
-            } else if coin.name.lowercased().contains(term) || coin.alias?.lowercased().contains(term) == true || coin.id.lowercased().contains(term) {
+            } else if coin.name.lowercased().contains(term) || coin.alias?.lowercased().contains(term) == true ||
+                        coin.id.lowercased().contains(term) || (coin.exchange != nil && coin.displayName.lowercased().contains(term)) {
                 details.append(coin)
             }
         }
@@ -61,8 +62,18 @@ extension Coin {
     }
 }
 
-enum SearchSource: String, CaseIterable, Sendable {
-    case all = "全部", crypto = "加密货币", us = "美股", hk = "港股", mainland = "A 股"
+enum SearchSource: CaseIterable, Sendable {
+    case all, crypto, us, hk, mainland
+
+    var title: String {
+        switch self {
+        case .all: tr("All", "全部")
+        case .crypto: tr("Crypto", "加密货币")
+        case .us: tr("US stocks", "美股")
+        case .hk: tr("Hong Kong", "港股")
+        case .mainland: tr("A-shares", "A 股")
+        }
+    }
 
     func includes(_ item: Coin) -> Bool {
         switch item.exchange {

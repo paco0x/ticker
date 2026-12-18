@@ -2,57 +2,56 @@
 
 # Ticker
 
-macOS 菜单栏股票和加密货币行情工具。支持 macOS 15 及以上版本的 Apple Silicon 和 Intel Mac。
+Track stocks and cryptocurrencies in the macOS menu bar. Requires macOS 15 or later on Apple Silicon or Intel.
 
-## 安装
+## Install
 
-从 [Releases](https://github.com/paco0x/ticker/releases) 下载 DMG，打开后将 Ticker 拖入 Applications。也可下载 ZIP 解压后移入应用程序。启动后在菜单栏使用。
+Download the DMG from [Releases](https://github.com/paco0x/ticker/releases/latest), open it, and drag Ticker into Applications. If you prefer the ZIP, unzip it and move Ticker.app into Applications. Launch Ticker from there and look for it in the menu bar.
 
-GitHub 构建使用临时签名，未经 Apple 公证。若首次启动被拦截，请先确认下载来源，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+This build is ad hoc signed and has not been notarized by Apple. If macOS blocks the first launch, verify the download source before following [Apple's instructions for opening an app](https://support.apple.com/en-us/102445).
 
-## 使用
+To verify the downloads, save all three files in one folder and run `shasum -a 256 -c Ticker-*.sha256` from that folder.
 
-左键点击菜单栏图标打开行情，再点一次收起。右键或 Control 点按可打开完整设置、立即刷新、调整刷新间隔和显示样式，或退出 Ticker。点击名称或勾选框加入自选，取消勾选会从下拉菜单和顶部菜单栏同时移除。
+## Get started
 
-- 代币需要 [CoinGecko Demo 或 Pro 密钥](https://www.coingecko.com/en/api)，打开「设置 → 管理密钥」可添加多把同套餐或不同套餐的密钥，点眼睛查看完整内容。密钥保存在系统钥匙串，旧版单密钥可直接读取。目录、排名分页和每批报价共用同一轮询顺序。按名称、符号或 ID 搜索。
-- 股票无需密钥。试搜 AAPL、BRK.B、00700、茅台、000001。北交所可试 920001。来源列显示市场，股票与同代码的代币分开保存。
-- 「来源」默认全部，可选加密货币、美股、港股或 A 股。选择加密货币或查看「已选」时只在本机搜索。其他情况下停顿 300 毫秒或按回车后会将搜索词发给腾讯行情。已选股票的代码仍会用于报价请求。
+- Click Ticker to open your watchlist. Click again, click outside, or press Esc to close it. Right-click or Control-click Ticker for settings, refresh, display options, and Quit.
+- In **Settings → Language**, choose **System Default**, **English**, or **简体中文**. System Default uses Simplified Chinese when your primary language is Chinese and English otherwise.
+- **Stocks** need no API key. Try AAPL, BRK.B, 00700, 600519, 000001, or 920001. Filter by US stocks, Hong Kong stocks, mainland Chinese A-shares, or crypto.
+- **Crypto** requires a [CoinGecko API key](https://www.coingecko.com/en/api). Open **Settings → Manage Keys** to add Demo or Pro keys in any combination. Ticker stores them in macOS Keychain and rotates through them on successive requests. Use the eye button to reveal a key.
+- Search by name, symbol, or CoinGecko ID. Exact symbol matches appear first. Click a name or checkbox to add it to the watchlist. Stocks and tokens with the same symbol are separate entries.
 
-## 菜单和排序
+## Customize the menu bar
 
-点击菜单外部或按 Esc 关闭菜单。点击下拉菜单中的项目切换左侧对勾。右键选择「从下拉菜单移除」可取消自选，同时移除顶部显示。顶部菜单栏只显示打勾的项目，顺序与下拉菜单一致。拖动左侧三横线到目标行调整顺序，松手后自动保存。也可点「排序」按代码 A–Z 排列，或选择「按美元市值排列」随行情刷新自动重排。股票和代币统一按美元市值降序，缺少数据的项目放在末尾。右键查看美元市值。手动拖动会退出自动排序。
+Click a watchlist entry to pin or unpin it in the menu bar. Drag the handle to reorder both lists. Right-click an entry to check its market cap or remove it from both lists.
 
-股票总市值由腾讯行情提供，代币美元市值随 CoinGecko 报价获取。持有非美元报价的自选股时，用 [Frankfurter](https://frankfurter.dev/v1/) 的每日参考汇率将港币、人民币市值折算为美元，每 6 小时检查更新，失败时沿用缓存。报价仍以原币种显示。
+**Sort** can order symbols alphabetically, rank stocks and tokens together by USD market cap, or follow the order in Settings. Missing market caps come last. Dragging switches back to manual order. Settings defaults to market cap and also offers 24-hour crypto volume and alphabetical order.
 
-选「跟随设置排序」可恢复自动排序。设置默认按市值降序，也可按代币 24 小时交易量或符号排序。代币搜索优先匹配完整符号。市值排名缓存 7 天，交易量排名缓存 24 小时。
+Settings also controls launch at login, refresh interval, font size, bold text, and symbol abbreviations. Hong Kong stocks can show a short label such as LI for 02015. The original code is still used for quotes.
 
-菜单栏可调字号、字重和代币简写。港股优先显示简称或公司短名，数字代码保留在设置副标题中。例如理想汽车显示 LI，仍使用 02015 获取港币报价。可在设置中开启「登录时自动启动」。
+## Data and privacy
 
-## 行情
+Prices refresh every five minutes by default. Crypto prices are in USD with 24-hour changes. Stocks show local prices and changes since the previous close. Hover over a stock to see the quote time. A dash indicates a missing quote.
 
-默认每 5 分钟刷新。代币以美元计价，显示 24 小时涨跌。股票按原币种报价，涨跌相对昨收。悬停查看股票行情时间。刷新失败时提示错误，缺少报价显示为 —。
+- [CoinGecko](https://docs.coingecko.com/reference/coins-list) supplies the crypto catalog, rankings, and [prices](https://docs.coingecko.com/reference/simple-price). Market cap rankings are cached for seven days and volume rankings for one day.
+- Crypto-only and Selected searches stay on your Mac. Other searches send the query to Tencent Finance after a 300 ms pause or when you press Return. Ticker sends watched stock codes for quotes. Tencent's public search and quote endpoints (smartbox.gtimg.cn and qt.gtimg.cn) may change or return delayed or incomplete data. Redistribution rights have not been verified.
+- US names come from the [Nasdaq Trader symbol directory](https://www.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs), cached for one day, with Tencent English names or symbols as fallbacks.
+- For non-USD stocks, Ticker checks [Frankfurter](https://frankfurter.dev/v1/) every six hours for daily HKD and CNY reference rates. Cached rates are used if a request fails. Conversion applies only to market caps.
 
-- CoinGecko 使用 [代币列表](https://docs.coingecko.com/reference/coins-list)、[批量价格](https://docs.coingecko.com/reference/simple-price)和市场排名接口。
-- 美股英文名优先使用 [Nasdaq Trader 官方证券目录](https://www.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs)，缓存一天。缺失时用腾讯行情英文名或股票代码。
-- 股票搜索及报价使用腾讯行情的 smartbox.gtimg.cn 和 qt.gtimg.cn。只查搜索匹配项及自选报价，不下载全市场目录。这些公开可访问的接口可能变更、延迟或缺失数据，未确认再分发许可。
+## Build and release
 
-## 构建与发布
-
-安装 Xcode 16 或更新版本，在项目根目录运行以下命令。
+With Xcode 16 or later installed, run these commands from the project root.
 
 ```sh
 swift test
 ./build.sh       # dist/Ticker.app
-./package.sh     # 同时生成 DMG、ZIP 和 SHA-256 校验文件
+./package.sh     # Also creates a DMG, ZIP, and SHA-256 file
 ```
 
-图标源文件为 `Assets/Ticker.png`，构建时自动生成多尺寸 ICNS。默认使用临时签名，重新构建后系统可能要求再次授权钥匙串访问。如有 Developer ID Application 证书，可通过环境变量 `SIGN_IDENTITY` 指定签名身份，并通过 `NOTARY_PROFILE` 指定已配置的 notarytool 钥匙串配置名称来公证安装包。
+The build generates a multi-resolution icon from `Assets/Ticker.png`. Ad hoc signing is the default, so macOS may ask for Keychain access again after an update. To sign and notarize a local package, set `SIGN_IDENTITY` to your Developer ID Application identity and `NOTARY_PROFILE` to your saved notarytool profile.
 
-推送 main 或向 main 提交 PR 时，GitHub Actions 只测试和编译。发布时在通过 CI 的提交上推送新标签，格式为 `v主版本.次版本.修订号`。标签决定安装包版本。示例命令如下。
+GitHub Actions tests and builds pushes and pull requests to `main`. To publish a release, tag a commit that passed CI. The tag determines the package version.
 
 ```sh
-git tag v0.4.6
-git push origin v0.4.6
+git tag v0.5.1
+git push origin v0.5.1
 ```
-
-标签构建通过后自动创建 GitHub Release。在三个附件所在目录运行 `shasum -a 256 -c Ticker-*.sha256` 可核验下载完整性。

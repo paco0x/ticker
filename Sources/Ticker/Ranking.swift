@@ -5,9 +5,9 @@ enum CoinOrder: String, CaseIterable, Sendable {
 
     var label: String {
         switch self {
-        case .market: "市值 ↓"
-        case .volume: "24 小时交易量 ↓"
-        case .symbol: "首字母 A–Z"
+        case .market: tr("Market cap ↓", "市值 ↓")
+        case .volume: tr("24h volume ↓", "24 小时交易量 ↓")
+        case .symbol: tr("Symbol A–Z", "首字母 A–Z")
         }
     }
 

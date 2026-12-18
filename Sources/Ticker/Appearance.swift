@@ -5,9 +5,9 @@ enum SymbolStyle: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .short: "简写  ₿  Ξ  S"
-        case .initial: "首字母  B  E  S"
-        case .ticker: "完整  BTC  ETH"
+        case .short: tr("Short  ₿  Ξ  S", "简写  ₿  Ξ  S")
+        case .initial: tr("Initial  B  E  S", "首字母  B  E  S")
+        case .ticker: tr("Full  BTC  ETH", "完整  BTC  ETH")
         }
     }
 

@@ -11,13 +11,13 @@ struct Panel: View {
                 Spacer()
                 if store.choices.menu.count > 1 {
                     Menu {
-                        Button("按首字母排列") { store.sortMenu(.symbol) }
-                        Button(store.choices.byMarketCap ? "✓ 按美元市值排列" : "按美元市值排列") { store.sortMenu(.market) }
-                        Button(store.choices.customOrder || store.choices.byMarketCap ? "跟随设置排序" : "✓ 跟随设置排序") {
+                        Button(tr("Sort by Symbol", "按首字母排列")) { store.sortMenu(.symbol) }
+                        Button(store.choices.byMarketCap ? tr("✓ Sort by Market Cap (USD)", "✓ 按美元市值排列") : tr("Sort by Market Cap (USD)", "按美元市值排列")) { store.sortMenu(.market) }
+                        Button(store.choices.customOrder || store.choices.byMarketCap ? tr("Use Settings Order", "跟随设置排序") : tr("✓ Use Settings Order", "✓ 跟随设置排序")) {
                             store.choices.followCatalog()
                         }
                     } label: {
-                        Label("排序", systemImage: "arrow.up.arrow.down")
+                        Label(tr("Sort", "排序"), systemImage: "arrow.up.arrow.down")
                     }.menuStyle(.borderlessButton).fixedSize()
                 }
                 if store.fetching {
@@ -26,19 +26,19 @@ struct Panel: View {
                     Text(date, style: .time).foregroundStyle(.secondary)
                 }
                 Button { store.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help("刷新价格")
+                    .buttonStyle(.borderless).help(tr("Refresh prices", "刷新价格"))
                     .disabled(store.fetching || store.choices.menu.isEmpty)
             }
             Divider()
             if store.choices.menu.isEmpty || (store.rotation == nil && store.choices.stocks.isEmpty) {
-                Button("打开设置，添加股票或代币", action: preferences).buttonStyle(.borderedProminent)
+                Button(tr("Open Settings to add stocks or crypto", "打开设置，添加股票或代币"), action: preferences).buttonStyle(.borderedProminent)
                     .padding(.vertical)
             } else {
                 HStack {
-                    Text("拖动排序 · 点击切换菜单栏显示")
+                    Text(tr("Drag to reorder · Click to pin or unpin", "拖动排序 · 点击切换菜单栏显示"))
                     Spacer()
-                    Text("价格")
-                    Text("涨跌幅").frame(width: 66, alignment: .trailing)
+                    Text(tr("Price", "价格"))
+                    Text(tr("Change", "涨跌幅")).frame(width: 66, alignment: .trailing)
                 }.font(.caption).foregroundStyle(.secondary)
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -52,16 +52,16 @@ struct Panel: View {
                                 .contextMenu {
                                     Text("\(coin.displaySymbol) · \(coin.source)")
                                     if let cap = coin.marketCapUSD(store.quotes[id], rates: store.rates) {
-                                        Text("市值约 " + cap.formatted(.currency(code: "USD").precision(.fractionLength(0))))
-                                        if coin.currencyCode != "USD" { Text("汇率日期 " + store.rates.date) }
+                                        Text(tr("Market cap ≈ ", "市值约 ") + cap.formatted(.currency(code: "USD").precision(.fractionLength(0))))
+                                        if coin.currencyCode != "USD" { Text(tr("FX rate as of ", "汇率日期 ") + store.rates.date) }
                                     } else {
-                                        Text("美元市值暂无数据")
+                                        Text(tr("Market cap unavailable", "美元市值暂无数据"))
                                     }
                                     Divider()
                                     Button(role: .destructive) {
                                         store.choices.select(coin, enabled: false)
                                     } label: {
-                                        Label("从下拉菜单移除", systemImage: "minus.circle")
+                                        Label(tr("Remove from Watchlist", "从下拉菜单移除"), systemImage: "minus.circle")
                                     }
                                 }
                         }
@@ -78,13 +78,14 @@ struct Panel: View {
             }
             Divider()
             HStack {
-                Button(action: preferences) { Label("设置", systemImage: "gearshape") }.keyboardShortcut(",")
+                Button(action: preferences) { Label(tr("Settings", "设置"), systemImage: "gearshape") }.keyboardShortcut(",")
                 Spacer()
                 Link("CoinGecko", destination: URL(string: "https://www.coingecko.com")!).font(.caption)
                 Spacer()
-                Button("退出") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                Button(tr("Quit", "退出")) { NSApp.terminate(nil) }.keyboardShortcut("q")
             }.buttonStyle(.borderless)
         }.padding(12).frame(width: 456)
+            .environment(\.locale, LanguageSettings.shared.locale)
     }
 }
 
@@ -112,7 +113,7 @@ struct QuoteRow: View {
                 .draggable("Ticker:" + coin.id) {
                     Text(coin.displaySymbol).padding(6).background(.regularMaterial)
                 }
-                .help("拖到目标行调整顺序")
+                .help(tr("Drag to reorder", "拖到目标行调整顺序"))
             Button(action: toggle) {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
@@ -130,7 +131,7 @@ struct QuoteRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(pinned ? "已在菜单栏显示" : "未在菜单栏显示")
+            .accessibilityValue(pinned ? tr("Pinned to menu bar", "已在菜单栏显示") : tr("Not pinned to menu bar", "未在菜单栏显示"))
             .help("\(coin.source) · \(coin.rowName) · \(coin.exchange == nil ? price(quote?.value) : coin.display(quote)) \(quote?.timestamp ?? "")")
         }
         .background(Color.accentColor.opacity(targeted ? 0.32 : hovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 5))

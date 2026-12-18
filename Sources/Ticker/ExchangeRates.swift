@@ -25,10 +25,10 @@ struct ExchangeRates: Codable, Sendable {
     static func latest() async throws -> ExchangeRates {
         let url = URL(string: "https://api.frankfurter.dev/v1/latest?base=USD&symbols=CNY,HKD")!
         let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Issue("汇率请求失败") }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Issue(tr("Exchange rate request failed", "汇率请求失败")) }
         let snapshot = try JSONDecoder().decode(Self.self, from: data)
         guard snapshot.usd(1, currency: "CNY") != nil, snapshot.usd(1, currency: "HKD") != nil
-        else { throw Issue("汇率数据不完整") }
+        else { throw Issue(tr("Incomplete exchange rate data", "汇率数据不完整")) }
         try? data.write(to: cache, options: .atomic)
         return snapshot
     }

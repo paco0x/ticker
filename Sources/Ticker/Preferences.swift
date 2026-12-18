@@ -27,14 +27,14 @@ struct Preferences: View {
     }
 
     private var emptyMessage: String {
-        if !search.isEmpty { return "未找到匹配项" }
-        if selectedOnly { return "该来源暂无自选" }
+        if !search.isEmpty { return tr("No matches", "未找到匹配项") }
+        if selectedOnly { return tr("No watchlist items from this source", "该来源暂无自选") }
         switch source {
-        case .us: return "输入美股名称或代码，例如 AAPL"
-        case .hk: return "输入港股名称或代码，例如 00700"
-        case .mainland: return "输入 A 股名称或代码，例如 600519"
-        case .crypto: return "添加 CoinGecko 密钥同步代币"
-        case .all: return "输入股票名称或代码，或添加 CoinGecko 密钥同步代币"
+        case .us: return tr("Enter a US stock name or symbol, such as AAPL", "输入美股名称或代码，例如 AAPL")
+        case .hk: return tr("Enter a Hong Kong stock name or code, such as 00700", "输入港股名称或代码，例如 00700")
+        case .mainland: return tr("Enter an A-share name or code, such as 600519", "输入 A 股名称或代码，例如 600519")
+        case .crypto: return tr("Add a CoinGecko key to load cryptocurrencies", "添加 CoinGecko 密钥同步代币")
+        case .all: return tr("Search for a stock or add a CoinGecko key to load cryptocurrencies", "输入股票名称或代码，或添加 CoinGecko 密钥同步代币")
         }
     }
 
@@ -50,7 +50,7 @@ struct Preferences: View {
             remote = matches
         } catch {
             guard !Task.isCancelled else { return }
-            stockError = "股票搜索失败，可稍后重试"
+            stockError = tr("Stock search failed. Try again later.", "股票搜索失败，可稍后重试")
         }
         searching = false
     }
@@ -59,12 +59,13 @@ struct Preferences: View {
 
     private struct Filter: Equatable {
         let query: String
+        let language: AppLanguage
         let revision: Int
         let selected: [String]?
     }
 
     private var filter: Filter {
-        Filter(query: search, revision: store.revision, selected: selectedOnly ? store.choices.menu : nil)
+        Filter(query: search, language: LanguageSettings.shared.resolved, revision: store.revision, selected: selectedOnly ? store.choices.menu : nil)
     }
 
     private func update(_ request: Filter) async {
@@ -82,78 +83,87 @@ struct Preferences: View {
             HStack {
                 Label("CoinGecko", systemImage: "key").font(.headline)
                 if store.vaultError != nil {
-                    Text("钥匙串未解锁").foregroundStyle(.orange)
+                    Text(tr("Keychain unavailable", "钥匙串未解锁")).foregroundStyle(.orange)
                 } else if let first = store.accounts.first {
-                    Text(store.accounts.count == 1 ? "\(first.plan.rawValue)  \(first.masked)" : "\(store.accounts.count) 把密钥 · 轮询")
+                    Text(store.accounts.count == 1 ? "\(first.plan.rawValue)  \(first.masked)" : tr("\(store.accounts.count) keys · Round robin", "\(store.accounts.count) 把密钥 · 轮询"))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Link("获取 API Key ↗", destination: URL(string: "https://www.coingecko.com/en/api")!)
-                Button("管理密钥…") { managingKeys = true }
+                Link(tr("Get API Key ↗", "获取 API Key ↗"), destination: URL(string: "https://www.coingecko.com/en/api")!)
+                Button(tr("Manage Keys…", "管理密钥…")) { managingKeys = true }
                     .buttonStyle(.borderedProminent)
             }.sheet(isPresented: $managingKeys) { KeyManager(store: store) }
             HStack {
-                Picker("刷新间隔", selection: $store.choices.seconds) {
+                Picker(tr("Refresh interval", "刷新间隔"), selection: $store.choices.seconds) {
                     ForEach(Choices.intervals, id: \.self) { seconds in
                         Text(Choices.intervalLabel(seconds)).tag(seconds)
                     }
                 }.fixedSize()
                 Spacer()
-                LoginItem()
+                Picker(tr("Language", "语言"), selection: Binding(
+                    get: { LanguageSettings.shared.preference },
+                    set: { LanguageSettings.shared.preference = $0 }
+                )) {
+                    Text(tr("System Default", "跟随系统")).tag(AppLanguage.system)
+                    Text("English").tag(AppLanguage.english)
+                    Text("简体中文").tag(AppLanguage.chinese)
+                }.fixedSize()
             }
             HStack {
-                Picker("菜单栏符号", selection: $store.appearance.style) {
+                LoginItem()
+                Spacer()
+                Picker(tr("Menu bar symbols", "菜单栏符号"), selection: $store.appearance.style) {
                     ForEach(SymbolStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.fixedSize()
                 Spacer()
-                Picker("字号", selection: $store.appearance.size) {
+                Picker(tr("Font size", "字号"), selection: $store.appearance.size) {
                     ForEach(10...14, id: \.self) { Text("\($0) pt") }
                 }.fixedSize()
-                Toggle("加粗", isOn: $store.appearance.bold).toggleStyle(.checkbox)
+                Toggle(tr("Bold", "加粗"), isOn: $store.appearance.bold).toggleStyle(.checkbox)
             }
             if let error = store.catalogError ?? store.priceError ?? store.rankError {
                 Text(error).foregroundStyle(.orange).font(.callout)
             }
             Divider()
             HStack {
-                Text("自选").font(.headline)
-                Text("\(store.coins.count) 种代币").foregroundStyle(.secondary)
+                Text(tr("Watchlist", "自选")).font(.headline)
+                Text(tr("\(store.coins.count.formatted()) coins", "\(store.coins.count) 种代币")).foregroundStyle(.secondary)
                 if store.ranking || store.syncing {
-                    ProgressView().controlSize(.small).help("正在同步代币或排名")
+                    ProgressView().controlSize(.small).help(tr("Syncing coins or rankings", "正在同步代币或排名"))
                 }
                 Button { store.sync() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).disabled(store.syncing || store.rotation == nil).help("重新同步代币列表")
+                    .buttonStyle(.borderless).disabled(store.syncing || store.rotation == nil).help(tr("Refresh coin list", "重新同步代币列表"))
                 Spacer()
-                Picker("排序", selection: $store.order) {
+                Picker(tr("Sort", "排序"), selection: $store.order) {
                     ForEach(CoinOrder.allCases, id: \.self) { Text($0.label).tag($0) }
                 }.fixedSize()
-                Picker("筛选", selection: $selectedOnly) {
-                    Text("全部").tag(false)
-                    Text("已选 (\(store.choices.menu.count))").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 180)
+                Picker(tr("Filter", "筛选"), selection: $selectedOnly) {
+                    Text(tr("All", "全部")).tag(false)
+                    Text(tr("Selected (\(store.choices.menu.count))", "已选 (\(store.choices.menu.count))")).tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(width: 196)
             }
             HStack {
                 SearchInput(query: $search)
                 if searching { ProgressView().controlSize(.small) }
-                Picker("来源", selection: $source) {
-                    ForEach(SearchSource.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(tr("Source", "来源"), selection: $source) {
+                    ForEach(SearchSource.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .frame(width: 148)
-                .help("选加密货币或查看已选时只在本机搜索，其他来源会向腾讯行情查询股票")
+                .frame(width: 184)
+                .help(tr("Crypto and Selected searches stay on this Mac. Other searches send your query to Tencent Finance.", "选加密货币或查看已选时只在本机搜索，其他来源会向腾讯行情查询股票"))
                 .onChange(of: source) { limit = 150 }
             }.task(id: stockQuery) { await searchStocks(stockQuery) }
             if let stockError { Text(stockError).font(.caption).foregroundStyle(.orange) }
             let matches = results
             Table(matches.prefix(limit)) {
-                TableColumn("代码 / 名称") { coin in
+                TableColumn(tr("Symbol / Name", "代码 / 名称")) { coin in
                     Button {
                         selection(for: coin).wrappedValue.toggle()
                     } label: {
                         HStack {
                             Text(coin.displaySymbol).bold().frame(width: 72, alignment: .leading)
                             VStack(alignment: .leading) {
-                                Text(coin.name)
-                                Text(coin.exchange == nil ? coin.id : (coin.exchange == .hk ? coin.symbol + " · " : "") + "腾讯行情 · " + coin.currency).font(.caption).foregroundStyle(.secondary)
+                                Text(coin.displayName)
+                                Text(coin.exchange == nil ? coin.id : (coin.exchange == .hk ? coin.symbol + " · " : "") + tr("Tencent Finance · ", "腾讯行情 · ") + coin.currency).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         .lineLimit(1)
@@ -162,15 +172,15 @@ struct Preferences: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("切换下拉菜单中的显示状态")
+                    .accessibilityHint(tr("Toggle watchlist membership", "切换下拉菜单中的显示状态"))
                 }
-                TableColumn("来源") { coin in
+                TableColumn(tr("Source", "来源")) { coin in
                     Text(coin.source).lineLimit(1)
-                }.width(90)
-                TableColumn("下拉菜单") { coin in
-                    Toggle(coin.name, isOn: selection(for: coin))
+                }.width(96)
+                TableColumn(tr("Watchlist", "下拉菜单")) { coin in
+                    Toggle(coin.displayName, isOn: selection(for: coin))
                         .labelsHidden().toggleStyle(.checkbox).padding(.leading, 8)
-                }.width(80)
+                }.width(94)
             }.border(.separator).overlay {
                 if matches.isEmpty && !store.syncing && !searching && stockError == nil {
                     Text(emptyMessage)
@@ -179,12 +189,13 @@ struct Preferences: View {
             }
             .task(id: filter) { await update(filter) }
             if matches.count > limit {
-                Button("显示更多（已显示 \(limit) / \(matches.count)）") { limit += 150 }
+                Button(tr("Show more (\(limit) of \(matches.count))", "显示更多（已显示 \(limit) / \(matches.count)）")) { limit += 150 }
                     .buttonStyle(.link)
             }
-            Text("点击名称或勾选框加入自选。股票由腾讯行情提供，报价可能延迟。")
+            Text(tr("Click a name or checkbox to add it to your watchlist. Tencent stock quotes may be delayed.", "点击名称或勾选框加入自选。股票由腾讯行情提供，报价可能延迟。"))
                 .font(.caption).foregroundStyle(.secondary)
-        }.padding(20).frame(width: 660, height: 640)
+        }.padding(20).frame(width: 704, height: 650)
+            .environment(\.locale, LanguageSettings.shared.locale)
             .onAppear { store.refreshExpiredOrder() }
     }
 
@@ -203,7 +214,7 @@ private struct SearchInput: View {
     @State private var input = ""
 
     var body: some View {
-        TextField("搜索代币或股票，如 BTC、AAPL、00700、茅台", text: $input)
+        TextField(tr("Search by name or symbol, e.g. BTC, AAPL, 00700", "搜索代币或股票，如 BTC、AAPL、00700、茅台"), text: $input)
             .textFieldStyle(.roundedBorder)
             .onSubmit { query = input }
             .task(id: input) {

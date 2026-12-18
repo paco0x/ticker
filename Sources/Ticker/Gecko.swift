@@ -71,7 +71,7 @@ enum Vault {
     }
 
     static func check(_ status: OSStatus) throws {
-        if status != errSecSuccess { throw Issue("无法访问钥匙串（\(status)）") }
+        if status != errSecSuccess { throw Issue(tr("Cannot access Keychain (\(status))", "无法访问钥匙串（\(status)）")) }
     }
 
     static func decode(_ data: Data) throws -> [Account] {
@@ -87,7 +87,7 @@ enum Vault {
         let status = SecItemCopyMatching(request as CFDictionary, &result)
         if status == errSecItemNotFound { return [] }
         try check(status)
-        guard let data = result as? Data else { throw Issue("无法读取密钥") }
+        guard let data = result as? Data else { throw Issue(tr("Cannot read the API key", "无法读取密钥")) }
         return try decode(data)
     }
 
@@ -133,15 +133,15 @@ final class Gecko: NSObject, URLSessionTaskDelegate {
         let (data, response) = try await session.data(for: request, delegate: self)
         switch (response as? HTTPURLResponse)?.statusCode ?? 0 {
         case 200: return try JSONDecoder().decode(T.self, from: data)
-        case 401, 403: throw Issue("请检查 API Key 和套餐类型")
-        case 429: throw Issue("请求过于频繁，请延长刷新间隔")
-        case let code: throw Issue("CoinGecko 请求失败（\(code)）")
+        case 401, 403: throw Issue(tr("Check your API key and plan.", "请检查 API Key 和套餐类型"))
+        case 429: throw Issue(tr("Rate limit reached. Increase the refresh interval.", "请求过于频繁，请延长刷新间隔"))
+        case let code: throw Issue(tr("CoinGecko request failed (\(code))", "CoinGecko 请求失败（\(code)）"))
         }
     }
 
     func catalog(_ keys: KeyRotation, cache: URL) async throws -> [Coin] {
         let coins: [Coin] = try await load(request(keys.next()))
-        guard !coins.isEmpty else { throw Issue("代币列表为空") }
+        guard !coins.isEmpty else { throw Issue(tr("The coin list is empty.", "代币列表为空")) }
         try Task.checkCancellation()
         try? JSONEncoder().encode(coins).write(to: cache, options: .atomic)
         return coins
