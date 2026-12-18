@@ -391,3 +391,33 @@ import Testing
     outside(5)
     #expect(!shown)
 }
+
+@Test func statusItemHitExtendsToBothMenuBarEdges() {
+    let screen = CGRect(x: -1440, y: 120, width: 1440, height: 900)
+    let button = CGRect(x: -440, y: 990, width: 140, height: 26)
+    let bottom = screen.maxY - 39
+    let target = MenuBarHit.buttonFrame(button, window: button, screenTop: screen.maxY, visibleTop: bottom)
+    func hits(_ x: CGFloat, _ y: CGFloat) -> Bool {
+        MenuBarHit.contains(CGPoint(x: x, y: y), in: target)
+    }
+    let edge = CGPoint(x: button.midX, y: screen.maxY)
+    #expect(MenuBarHit.contains(edge, in: screen))
+    #expect(hits(edge.x, edge.y))
+    #expect(hits(button.midX, screen.maxY - 0.5))
+    #expect(hits(button.midX, button.maxY))
+    #expect(hits(button.midX, button.midY))
+    #expect(!hits(button.minX - 0.5, screen.maxY))
+    #expect(!hits(button.maxX, screen.maxY))
+    #expect(hits(button.midX, button.minY - 0.5))
+    #expect(hits(button.maxX - 0.5, bottom))
+    #expect(!hits(button.maxX, bottom))
+    #expect(!hits(button.midX, bottom - 0.5))
+    #expect(!hits(button.midX, screen.maxY + 0.5))
+}
+
+@Test func autoHiddenMenuBarUsesStatusWindowHeight() {
+    let button = CGRect(x: 450, y: 1300, width: 100, height: 22)
+    let window = CGRect(x: 445, y: 1290, width: 110, height: 39)
+    let target = MenuBarHit.buttonFrame(button, window: window, screenTop: 1329, visibleTop: 1329)
+    #expect(target == CGRect(x: 450, y: 1290, width: 100, height: 39))
+}

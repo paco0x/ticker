@@ -104,8 +104,7 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             popover.performClose(nil)
         case .open:
             button.window?.layoutIfNeeded()
-            let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
-                ?? button.window?.screen ?? NSScreen.main
+            let screen = statusScreen(for: button)
             let height = screen?.visibleFrame.height ?? 800
             popover.contentViewController = NSHostingController(rootView: Panel(store: store, screenHeight: height) { [weak self] in
                 self?.openSettings()
@@ -164,6 +163,15 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func toggleBold() { store.appearance.bold.toggle() }
     @objc private func quitTicker() { NSApp.terminate(nil) }
 
+    private func statusScreen(for button: NSStatusBarButton) -> NSScreen? {
+        let pointer = NSEvent.mouseLocation
+        if let screen = button.window?.screen, MenuBarHit.contains(pointer, in: screen.frame) {
+            return screen
+        }
+        return NSScreen.screens.first { MenuBarHit.contains(pointer, in: $0.frame) }
+            ?? button.window?.screen ?? NSScreen.main
+    }
+
     // Status bar clicks may be relayed by a separate menu bar window.
     // Only the button action may toggle the panel for these events.
     private func hitsStatusButton(_ event: NSEvent) -> Bool {
@@ -171,7 +179,12 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if event.window === bar { return true }
         let frame = bar.convertToScreen(button.convert(button.bounds, to: nil))
         let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
-        return frame.contains(point) || frame.contains(NSEvent.mouseLocation)
+        let screen = bar.screen
+        let target = MenuBarHit.buttonFrame(frame, window: bar.frame,
+            screenTop: screen?.frame.maxY ?? frame.maxY,
+            visibleTop: screen?.visibleFrame.maxY ?? frame.maxY)
+        return MenuBarHit.contains(point, in: target)
+            || MenuBarHit.contains(NSEvent.mouseLocation, in: target)
     }
 
     private func dismissForOutsideClick(_ event: NSEvent) {
@@ -235,6 +248,23 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         if popover.isShown { popover.performClose(nil) }
+    }
+}
+
+enum MenuBarHit {
+    // The status button can be inset on both sides vertically. Use the full
+    // menu bar strip, keeping the button's horizontal span. With auto-hide,
+    // visibleFrame may reserve no space, so use the status window instead.
+    static func buttonFrame(_ button: CGRect, window: CGRect,
+                            screenTop: CGFloat, visibleTop: CGFloat) -> CGRect {
+        let bottom = visibleTop < screenTop ? visibleTop : min(window.minY, button.minY)
+        return CGRect(x: button.minX, y: bottom, width: button.width, height: screenTop - bottom)
+    }
+
+    // CGRect.contains excludes the top edge in AppKit screen coordinates.
+    static func contains(_ point: CGPoint, in frame: CGRect) -> Bool {
+        !frame.isEmpty && point.x >= frame.minX && point.x < frame.maxX
+            && point.y >= frame.minY && point.y <= frame.maxY
     }
 }
 
