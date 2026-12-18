@@ -2,6 +2,8 @@
 
 # Ticker
 
+English · [简体中文](README_CN.md)
+
 Track stocks and cryptocurrencies in the macOS menu bar. Requires macOS 15 or later on Apple Silicon or Intel.
 
 ## Install
