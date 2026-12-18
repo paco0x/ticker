@@ -1,0 +1,61 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test
+        run: swift test
+      - name: Build universal app
+        if: github.ref_type != 'tag'
+        run: ./build.sh
+      - name: Package tagged version
+        if: github.ref_type == 'tag'
+        run: VERSION="${GITHUB_REF_NAME#v}" ./package.sh
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: ticker-macos
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.sha256
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ticker-macos
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: dist
+        run: |
+          sha256sum --check *.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Ticker $GITHUB_REF_NAME" --generate-notes \
+            --notes "适用于 macOS 15 及以上版本，支持 Apple Silicon 和 Intel。下载 DMG，将 Ticker 拖入 Applications。也可以下载 ZIP 解压安装。此版本使用临时签名，未经 Apple 公证。首次打开如被拦截，请核实来源后在系统设置的「隐私与安全性」中选择「仍要打开」。" \
+            *.dmg *.zip *.sha256

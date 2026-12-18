@@ -1,11 +1,16 @@
+<img src="Assets/Ticker.png" width="112" alt="Ticker">
+
 # Ticker
 
-macOS 15+ 菜单栏行情工具。使用 Xcode 16 或更高版本构建。
+macOS 菜单栏股票和加密货币行情工具。支持 macOS 15 及以上版本的 Apple Silicon 和 Intel Mac。
 
-```sh
-./build.sh
-open dist/Ticker.app
-```
+## 安装
+
+从 [Releases](https://github.com/paco0x/ticker/releases) 下载 DMG，打开后将 Ticker 拖入 Applications。也可下载 ZIP 解压后移入应用程序。启动后在菜单栏使用。
+
+GitHub 构建使用临时签名，未经 Apple 公证。若首次启动被拦截，请先确认下载来源，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中选择「仍要打开」。
+
+## 使用
 
 在菜单栏打开设置。点击名称或勾选框加入自选，取消勾选会从下拉菜单和顶部菜单栏同时移除。
 
@@ -31,4 +36,23 @@ open dist/Ticker.app
 - 美股英文名优先使用 [Nasdaq Trader 官方证券目录](https://www.nasdaqtrader.com/Trader.aspx?id=SymbolDirDefs)，缓存一天。缺失时用腾讯行情英文名或股票代码。
 - 股票搜索及报价使用腾讯行情的 smartbox.gtimg.cn 和 qt.gtimg.cn。只查搜索匹配项及自选报价，不下载全市场目录。这些公开可访问的接口可能变更、延迟或缺失数据，未确认再分发许可。
 
-运行测试用 `swift test`。本地构建使用临时签名，重新构建后系统可能要求再次授权钥匙串访问。
+## 构建与发布
+
+安装 Xcode 16 或更新版本，在项目根目录运行以下命令。
+
+```sh
+swift test
+./build.sh       # dist/Ticker.app
+./package.sh     # 同时生成 DMG、ZIP 和 SHA-256 校验文件
+```
+
+图标源文件为 `Assets/Ticker.png`，构建时自动生成多尺寸 ICNS。默认使用临时签名，重新构建后系统可能要求再次授权钥匙串访问。如有 Developer ID Application 证书，可通过环境变量 `SIGN_IDENTITY` 指定签名身份，并通过 `NOTARY_PROFILE` 指定已配置的 notarytool 钥匙串配置名称来公证安装包。
+
+推送 main 或向 main 提交 PR 时，GitHub Actions 只测试和编译。发布时在通过 CI 的提交上推送新标签，格式为 `v主版本.次版本.修订号`。标签决定安装包版本。示例命令如下。
+
+```sh
+git tag v0.4.6
+git push origin v0.4.6
+```
+
+标签构建通过后自动创建 GitHub Release。在三个附件所在目录运行 `shasum -a 256 -c Ticker-*.sha256` 可核验下载完整性。
