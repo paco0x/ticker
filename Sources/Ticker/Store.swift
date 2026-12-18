@@ -4,6 +4,10 @@ import Observation
 struct Choices: Codable {
     private(set) var bar = ["bitcoin"]
     private(set) var menu = ["bitcoin", "ethereum"]
+    static let intervals = [30, 60, 120, 300, 600, 900, 1800, 3600]
+    static func intervalLabel(_ seconds: Int) -> String {
+        seconds < 60 ? "30 秒" : "\(seconds / 60) 分钟"
+    }
     var seconds = 300
     private(set) var stocks: [String: Coin] = [:]
     private(set) var customOrder = false

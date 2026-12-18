@@ -94,8 +94,8 @@ struct Preferences: View {
             }.sheet(isPresented: $managingKeys) { KeyManager(store: store) }
             HStack {
                 Picker("刷新间隔", selection: $store.choices.seconds) {
-                    ForEach([30, 60, 120, 300, 600, 900, 1800, 3600], id: \.self) { seconds in
-                        Text(seconds < 60 ? "30 秒" : "\(seconds / 60) 分钟").tag(seconds)
+                    ForEach(Choices.intervals, id: \.self) { seconds in
+                        Text(Choices.intervalLabel(seconds)).tag(seconds)
                     }
                 }.fixedSize()
                 Spacer()
@@ -103,9 +103,7 @@ struct Preferences: View {
             }
             HStack {
                 Picker("菜单栏符号", selection: $store.appearance.style) {
-                    Text("简写  ₿  Ξ  S").tag(SymbolStyle.short)
-                    Text("首字母  B  E  S").tag(SymbolStyle.initial)
-                    Text("完整  BTC  ETH").tag(SymbolStyle.ticker)
+                    ForEach(SymbolStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }.fixedSize()
                 Spacer()
                 Picker("字号", selection: $store.appearance.size) {

@@ -311,3 +311,10 @@ import Testing
     let normal = CGRect(x: -620, y: 450, width: 456, height: 510)
     #expect(PanelPlacement.origin(frame: normal, anchor: anchor, visible: visible) == normal.origin)
 }
+
+@Test func statusButtonActions() {
+    #expect(StatusClick.action(secondary: false, shown: false) == .open)
+    #expect(StatusClick.action(secondary: false, shown: true) == .close)
+    #expect(StatusClick.action(secondary: true, shown: false) == .shortcuts)
+    #expect(StatusClick.action(secondary: true, shown: true) == .shortcuts)
+}

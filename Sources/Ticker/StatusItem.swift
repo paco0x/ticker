@@ -43,13 +43,11 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.animates = false
         popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: Panel(store: store) { [weak self] in
-            guard let self else { return }
-            popover.performClose(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            settings.makeKeyAndOrderFront(nil)
+            self?.openSettings()
         })
         item.button?.target = self
-        item.button?.action = #selector(togglePanel)
+        item.button?.action = #selector(statusClick)
+        item.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         updateTitle()
     }
 
@@ -68,13 +66,81 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.imagePosition = title.isEmpty ? .imageOnly : .noImage
     }
 
-    @objc private func togglePanel() {
+    @objc private func statusClick() {
         guard let button = item.button else { return }
-        if popover.isShown { popover.performClose(nil) }
-        else {
+        let event = NSApp.currentEvent
+        let secondary = event?.type == .rightMouseDown ||
+            (event?.type == .leftMouseDown && event?.modifierFlags.contains(.control) == true)
+        switch StatusClick.action(secondary: secondary, shown: popover.isShown) {
+        case .shortcuts:
+            if popover.isShown { popover.performClose(nil) }
+            quickMenu().popUp(positioning: nil, at: NSPoint(x: button.bounds.minX, y: button.bounds.maxY),
+                              in: button)
+        case .close:
+            popover.performClose(nil)
+        case .open:
             button.window?.layoutIfNeeded()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
+    }
+
+    @objc private func openSettings() {
+        if popover.isShown { popover.performClose(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        settings.makeKeyAndOrderFront(nil)
+    }
+
+    private func quickMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        @discardableResult
+        func add(_ title: String, _ action: Selector, to parent: NSMenu, checked: Bool = false) -> NSMenuItem {
+            let entry = parent.addItem(withTitle: title, action: action, keyEquivalent: "")
+            entry.target = self
+            entry.state = checked ? .on : .off
+            return entry
+        }
+
+        add("设置…", #selector(openSettings), to: menu).keyEquivalent = ","
+        menu.addItem(.separator())
+        add("立即刷新", #selector(refreshQuotes), to: menu).isEnabled =
+            !store.fetching && !store.choices.menu.isEmpty
+        let intervals = NSMenu()
+        menu.addItem(withTitle: "刷新间隔", action: nil, keyEquivalent: "").submenu = intervals
+        for seconds in Choices.intervals {
+            add(Choices.intervalLabel(seconds), #selector(changeInterval(_:)), to: intervals,
+                checked: store.choices.seconds == seconds).tag = seconds
+        }
+        let display = NSMenu()
+        menu.addItem(withTitle: "菜单栏显示", action: nil, keyEquivalent: "").submenu = display
+        for style in SymbolStyle.allCases {
+            add(style.title, #selector(changeStyle(_:)), to: display,
+                checked: store.appearance.style == style).representedObject = style.rawValue
+        }
+        display.addItem(.separator())
+        add("加粗", #selector(toggleBold), to: display, checked: store.appearance.bold)
+        menu.addItem(.separator())
+        add("退出 Ticker", #selector(quitTicker), to: menu).keyEquivalent = "q"
+        return menu
+    }
+
+    @objc private func refreshQuotes() { store.refresh() }
+    @objc private func changeInterval(_ sender: NSMenuItem) { store.choices.seconds = sender.tag }
+    @objc private func changeStyle(_ sender: NSMenuItem) {
+        if let raw = sender.representedObject as? String, let style = SymbolStyle(rawValue: raw) {
+            store.appearance.style = style
+        }
+    }
+    @objc private func toggleBold() { store.appearance.bold.toggle() }
+    @objc private func quitTicker() { NSApp.terminate(nil) }
+
+    // Status bar clicks may be relayed by a separate menu bar window.
+    // Only the button action may toggle the panel for these events.
+    private func hitsStatusButton(_ event: NSEvent) -> Bool {
+        guard let button = item.button, let bar = button.window else { return false }
+        let frame = bar.convertToScreen(button.convert(button.bounds, to: nil))
+        let point = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        return frame.contains(point) || frame.contains(NSEvent.mouseLocation)
     }
 
     func popoverShouldDetach(_ popover: NSPopover) -> Bool { false }
@@ -89,8 +155,9 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(positionIfNeeded),
             name: NSWindow.didMoveNotification, object: window)
         let mouse: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouse) { [weak self] _ in
-            self?.popover.performClose(nil)
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mouse) { [weak self] event in
+            guard let self, !self.hitsStatusButton(event) else { return }
+            self.popover.performClose(nil)
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: mouse.union(.keyDown)) { [weak self] event in
             guard let self, self.popover.isShown else { return event }
@@ -101,14 +168,12 @@ final class TickerApp: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 }
                 return event
             }
+            if self.hitsStatusButton(event) { return event }
             let target = event.window
             let panel = self.popover.contentViewController?.view.window
             // Sort and context menus may have their own AppKit windows.
             if let target, target === panel || target.parent === panel ||
                 target.level.rawValue >= NSWindow.Level.popUpMenu.rawValue { return event }
-            if let button = self.item.button, target === button.window,
-               button.bounds.contains(button.convert(event.locationInWindow, from: nil)),
-               event.type == .leftMouseDown { return event }
             self.popover.performClose(nil)
             return event
         }
@@ -142,5 +207,14 @@ enum PanelPlacement {
         let x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
         let y = min(top - frame.height, max(visible.minY, frame.minY))
         return CGPoint(x: x, y: y)
+    }
+}
+
+enum StatusClick {
+    case open, close, shortcuts
+
+    static func action(secondary: Bool, shown: Bool) -> Self {
+        if secondary { return .shortcuts }
+        return shown ? .close : .open
     }
 }

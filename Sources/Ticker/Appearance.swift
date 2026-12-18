@@ -3,6 +3,14 @@ import Foundation
 enum SymbolStyle: String, Codable, CaseIterable {
     case short, initial, ticker
 
+    var title: String {
+        switch self {
+        case .short: "简写  ₿  Ξ  S"
+        case .initial: "首字母  B  E  S"
+        case .ticker: "完整  BTC  ETH"
+        }
+    }
+
     func label(for coin: Coin) -> String {
         let ticker = coin.displaySymbol
         if coin.exchange != nil { return ticker }
