@@ -9,7 +9,7 @@ struct LoginItem: View {
         HStack {
             Toggle("登录时自动启动", isOn: Binding(
                 get: { status == .enabled },
-                set: setEnabled
+                set: { setEnabled($0) }
             )).toggleStyle(.switch).controlSize(.small)
             if status == .requiresApproval {
                 Button("前往登录项允许") { SMAppService.openSystemSettingsLoginItems() }
