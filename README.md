@@ -1,10 +1,10 @@
-# CoinTicker
+# Ticker
 
 macOS 15+ 菜单栏行情工具。使用 Xcode 16 或更高版本构建。
 
 ```sh
 ./build.sh
-open dist/CoinTicker.app
+open dist/Ticker.app
 ```
 
 在菜单栏打开设置。点击名称或勾选框加入自选，取消勾选会从下拉菜单和顶部菜单栏同时移除。

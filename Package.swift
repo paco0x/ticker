@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "CoinTicker",
+    name: "Ticker",
     platforms: [.macOS(.v15)],
     targets: [
-        .executableTarget(name: "CoinTicker"),
-        .testTarget(name: "CoinTickerTests", dependencies: ["CoinTicker"])
+        .executableTarget(name: "Ticker"),
+        .testTarget(name: "TickerTests", dependencies: ["Ticker"])
     ]
 )

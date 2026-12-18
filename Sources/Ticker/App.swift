@@ -7,7 +7,7 @@ struct Panel: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                Label("CoinTicker", systemImage: "chart.line.uptrend.xyaxis").font(.headline)
+                Label("Ticker", systemImage: "chart.line.uptrend.xyaxis").font(.headline)
                 Spacer()
                 if store.choices.menu.count > 1 {
                     Menu {
@@ -109,7 +109,7 @@ struct QuoteRow: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 22, height: 26)
                 .contentShape(Rectangle())
-                .draggable("CoinTicker:" + coin.id) {
+                .draggable("Ticker:" + coin.id) {
                     Text(coin.displaySymbol).padding(6).background(.regularMaterial)
                 }
                 .help("拖到目标行调整顺序")
@@ -136,8 +136,8 @@ struct QuoteRow: View {
         .background(Color.accentColor.opacity(targeted ? 0.32 : hovered ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 5))
         .onHover { hovered = $0 }
         .dropDestination(for: String.self) { items, _ in
-            guard let token = items.first, token.hasPrefix("CoinTicker:") else { return false }
-            return move(String(token.dropFirst("CoinTicker:".count)))
+            guard let token = items.first, token.hasPrefix("Ticker:") else { return false }
+            return move(String(token.dropFirst("Ticker:".count)))
         } isTargeted: { targeted = $0 }
     }
 }

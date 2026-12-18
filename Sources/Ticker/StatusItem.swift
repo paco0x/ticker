@@ -2,10 +2,10 @@ import SwiftUI
 
 @main
 @MainActor
-final class CoinTickerApp: NSObject, NSApplicationDelegate {
+final class TickerApp: NSObject, NSApplicationDelegate {
     static func main() {
         let app = NSApplication.shared
-        let delegate = CoinTickerApp()
+        let delegate = TickerApp()
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
@@ -16,7 +16,7 @@ final class CoinTickerApp: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private lazy var settings: NSWindow = {
         let window = NSWindow(contentViewController: NSHostingController(rootView: Preferences(store: store)))
-        window.title = "CoinTicker 设置"
+        window.title = "Ticker 设置"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.isReleasedWhenClosed = false
         window.center()
@@ -28,7 +28,7 @@ final class CoinTickerApp: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu()
         menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
         appMenu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "退出 CoinTicker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "退出 Ticker", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let edit = NSMenu(title: "编辑")
         menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
         edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
@@ -59,7 +59,7 @@ final class CoinTickerApp: NSObject, NSApplicationDelegate {
         let font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(appearance.size),
                                                     weight: appearance.bold ? .bold : .regular)
         button.image = title.isEmpty ? NSImage(systemSymbolName: "chart.line.uptrend.xyaxis",
-                                                accessibilityDescription: "CoinTicker") : nil
+                                                accessibilityDescription: "Ticker") : nil
         button.attributedTitle = NSAttributedString(string: title, attributes: [.font: font])
         button.imagePosition = title.isEmpty ? .imageOnly : .noImage
     }

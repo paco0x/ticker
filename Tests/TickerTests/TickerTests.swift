@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CoinTicker
+@testable import Ticker
 
 @Test func accounts() {
     for plan in Plan.allCases {
