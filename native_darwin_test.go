@@ -56,3 +56,20 @@ func TestMain(m *testing.M) {
 		panic(e)
 	}
 }
+
+func TestMenuEdges(t *testing.T) {
+	r := mygo.Rectangle{X: -120, Y: 4, Width: 100, Height: 22}
+	d := mygo.Display{Bounds: mygo.Rectangle{X: -1440, Width: 1440, Height: 960}, WorkArea: mygo.Rectangle{X: -1440, Y: 32, Width: 1440, Height: 900}}
+	for _, y := range []int{0, 1, 18, 29, 31, 32} {
+		if !inBar(mygo.Point{X: -60, Y: y}, r, d) {
+			t.Fatal(y)
+		}
+	}
+	if inBar(mygo.Point{X: -10, Y: 16}, r, d) || inBar(mygo.Point{X: -60, Y: 36}, r, d) {
+		t.Fatal()
+	}
+	b := panelRect(r, d.WorkArea, 100)
+	if b.X+b.Width > 0 || b.Height != 132+16*28 {
+		t.Fatal(b)
+	}
+}

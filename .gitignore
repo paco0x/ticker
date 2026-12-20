@@ -4,3 +4,5 @@ dist/
 .DS_Store
 /ticker
 /ticker.test
+/resource_windows_*.syso
+/Ticker.exe

@@ -28,7 +28,7 @@ func (a *app) checkUpdate(manual bool) {
 	}
 	if !mygo.Updater.Enabled() {
 		if manual {
-			a.updateStatus = a.t("Install Ticker in a writable Applications folder.", "请将 Ticker 安装到可写的应用程序目录。")
+			a.updateStatus = a.t("Install Ticker in a writable folder.", "请将 Ticker 安装到可写的目录。")
 			bump(a.settings)
 		}
 		return

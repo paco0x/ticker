@@ -25,6 +25,8 @@ type appearance struct {
 	Bold  bool
 }
 type config struct {
+	TrayLayout            string
+	AboveTaskbar          bool
 	DisableUpdates        bool
 	Menu, Bar             []string
 	Stocks                map[string]asset

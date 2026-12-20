@@ -1,0 +1,155 @@
+name: Desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+      - name: Test
+        run: |
+          go mod verify
+          go vet ./...
+          go test ./...
+      - name: Build universal app
+        if: github.ref_type != 'tag'
+        run: ./build.sh
+      - name: Package tagged version
+        if: github.ref_type == 'tag'
+        run: VERSION="${GITHUB_REF_NAME#v}" ./package.sh
+      - name: Sign the automatic update
+        if: github.ref_type == 'tag'
+        env:
+          TICKER_UPDATE_KEY: ${{ secrets.TICKER_UPDATE_KEY }}
+        run: ./sign-update.sh
+      - name: Verify signed upgrade in a temporary app
+        if: github.ref_type == 'tag'
+        run: ./test-update.sh
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: ticker-macos
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.sha256
+            dist/*.tar.gz
+            dist/update-darwin-universal.json
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+      - name: Test on Windows
+        run: |
+          go mod verify
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go vet ./...
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          go test ./...
+      - name: Build GUI apps and per-user installers
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.7.0' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid tag" }
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          foreach ($arch in 'amd64','arm64') {
+            go run ./cmd/winbuild $version $arch
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            & $compiler /Qp "/DVersion=$version" "/DArch=$arch" windows.iss
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Test installation and uninstallation
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\Ticker"
+          $setup = "dist\Ticker-$env:VERSION-windows-amd64-setup.exe"
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT','/NORESTART',"/DIR=`"$dir`"" -Wait -PassThru
+          if ($p.ExitCode -or !(Test-Path "$dir\Ticker.exe")) { throw "Installation failed" }
+          $ticker = Start-Process "$dir\Ticker.exe" -PassThru
+          Start-Sleep -Seconds 6
+          if ($ticker.HasExited) { throw "Startup failed" }
+          Stop-Process -Id $ticker.Id -Force
+          $ticker.WaitForExit()
+          $p = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$dir\Ticker.exe")) { throw "Uninstall failed" }
+      - name: Sign Windows updates
+        if: github.ref_type == 'tag'
+        env:
+          TICKER_UPDATE_KEY: ${{ secrets.TICKER_UPDATE_KEY }}
+        run: |
+          foreach ($arch in 'amd64','arm64') {
+            go run ./cmd/release $env:VERSION "windows-$arch"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Checksum Windows downloads
+        shell: bash
+        working-directory: dist
+        run: sha256sum *.exe *.zip > "Ticker-$VERSION-windows.sha256"
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: ticker-windows
+          if-no-files-found: error
+          retention-days: 3
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.sha256
+            dist/*.tar.gz
+            dist/update-windows-*.json
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ticker-*
+          merge-multiple: true
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALL_NOTES: |
+            **macOS** · Download the universal DMG and drag Ticker into Applications. Supports macOS 15+ on Apple Silicon and Intel. This build is ad hoc signed and has not been notarized. [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+
+            **Windows** · Run the amd64 setup on Intel or AMD PCs, or the arm64 setup on Windows on Arm. Portable ZIPs are also available. Open Ticker from the notification area and choose a one- or two-column price display in Settings.
+
+            Ticker checks for signed updates at launch and every six hours. The JSON and tar.gz files are for the updater.
+        working-directory: dist
+        run: |
+          sha256sum --check *.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Ticker $GITHUB_REF_NAME" --generate-notes \
+            --notes "$INSTALL_NOTES" \
+            *.dmg *.exe *.zip *.sha256 *.tar.gz update-*.json

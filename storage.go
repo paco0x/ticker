@@ -9,7 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"io"
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"strings"
 )
@@ -44,13 +44,6 @@ func save(path string, value any) error {
 		return closeErr
 	}
 	return os.Rename(f.Name(), path)
-}
-func swiftConfig() (config, error) {
-	b, e := exec.Command("/usr/bin/defaults", "export", bundle, "-").Output()
-	if e != nil {
-		return config{}, e
-	}
-	return decodePrefs(b)
 }
 func decodePrefs(b []byte) (config, error) {
 	c := initial()

@@ -14,6 +14,7 @@ import (
 )
 
 type app struct {
+	platformState
 	updateTimer                                 *time.Timer
 	updateStatus                                string
 	cancelUpdate                                func()
@@ -70,7 +71,7 @@ func (a *app) start() {
 	a.keys.keys, e = loadKeys()
 	if e != nil {
 		a.locked = true
-		a.message(a.t("Keychain unavailable", "无法访问钥匙串"))
+		a.message(a.vaultName() + a.t(" unavailable", "不可用"))
 	}
 	if !read(a.cache+"coins", &a.coins) {
 		var old []asset
@@ -110,11 +111,11 @@ func (a *app) persist() {
 }
 func (a *app) editKeys(keys []account) {
 	if a.locked {
-		a.message(a.t("Reopen Ticker to retry Keychain", "请重新打开 Ticker 重试钥匙串"))
+		a.message(a.t("Reopen Ticker to retry ", "请重新打开 Ticker 重试") + a.vaultName())
 		return
 	}
 	if storeKeys(keys) != nil {
-		a.message(a.t("Keychain write failed", "无法写入钥匙串"))
+		a.message(a.vaultName() + a.t(" write failed", "写入失败"))
 		return
 	}
 	a.keys = &ring{keys: keys}

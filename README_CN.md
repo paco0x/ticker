@@ -1,33 +1,28 @@
-<img src="Assets/Ticker.png" width="112" alt="Ticker">
-
 # Ticker
 
-[English](README.md) · 简体中文
+[English](README.md) · 简体中文 · [下载最新版](https://github.com/paco0x/ticker/releases/latest)
 
-在 Mac 菜单栏查看加密货币、外汇、美股、港股和 A 股行情。支持运行 macOS 15 或更高版本的 Apple Silicon 和 Intel Mac。
+在 macOS 菜单栏或 Windows 任务栏查看加密货币、外汇、美股、港股和 A 股行情。
+
+![Ticker 自选列表和两种价格显示方式，使用比特币和以太坊示例行情](Assets/watchlist-zh-Hans.png)
 
 ## 安装
 
-[下载最新版](https://github.com/paco0x/ticker/releases/latest)，打开 DMG，将 Ticker 拖入「应用程序」，再从那里启动。
-
-Ticker 使用临时签名，未经 Apple 公证。如果 macOS 阻止打开，请先确认下载来源可信，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。
+- **macOS 15 及以上** · 打开通用版 DMG，将 Ticker 拖入「应用程序」。支持 Apple Silicon 和 Intel。应用使用临时签名，尚未通过 Apple 公证。如被拦截，请先核实下载来源，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。
+- **Windows 10/11** · Intel 或 AMD 电脑下载以 `amd64-setup.exe` 结尾的安装包，Windows on Arm 电脑下载 `arm64-setup.exe`。也可将对应的 ZIP 解压到可写目录，运行 `Ticker.exe`。
 
 ## 快速上手
 
-1. 右键点击菜单栏中的 Ticker，打开「设置」。查看股票和外汇无需密钥。查看加密货币时，在设置中添加一把或多把 [CoinGecko Demo 或 Pro 密钥](https://www.coingecko.com/en/api)。
-2. 搜索名称或代码，勾选想加入自选列表的标的。选择「外汇」可浏览 USD/CNY、USD/CNH 等 23 个货币对。
-3. 点击 Ticker 打开自选列表。点击列表中的标的，可在菜单栏显示或隐藏它。拖动可调整顺序，也可按代码或美元市值排序。
+1. 右键点击菜单栏或托盘图标，打开「设置」。股票和外汇无需密钥。查看加密货币时，添加一把或多把 [CoinGecko Demo 或 Pro 密钥](https://www.coingecko.com/en/api)。
+2. 搜索名称或代码，点击整行加入自选。点击自选列表中的标的可固定或取消固定。拖动调整顺序，也可按代码或美元市值排序。
+3. Windows 支持在托盘旁单栏或双栏显示价格。空间不足时，可改为在任务栏外侧显示或仅显示托盘图标。
 
-设置中还可调整刷新间隔、外观和登录时自动启动。界面默认跟随系统语言，也可在设置中选择英文或简体中文。
+Ticker 启动时及之后每 6 小时检查 GitHub 正式版，验签通过后自动安装并重启。可在设置中关闭自动更新。
 
-Ticker 启动时及之后每 6 小时检查 GitHub 正式版，验签通过后自动安装并重启。可在设置中关闭自动更新或点击「检查并安装」。更新需要应用所在目录的写入权限。
+## 隐私
 
-## 数据与隐私
-
-密钥保存在 macOS 钥匙串中，请求 CoinGecko 时轮换使用。在「加密货币」「外汇」或「已选」中搜索时，查询在本机完成。股票搜索词（含「全部」中的股票查询）和自选股票代码会发送给腾讯行情。股票报价可能延迟。美股名称来自 Nasdaq Trader，查询英文公司名时会将自选港股代码发给 Yahoo Finance，市值换算汇率来自 Frankfurter。
-
-[fxapi.app](https://fxapi.app/) 提供外汇报价。查询历史汇率时会向其发送自选货币对。汇率可能延迟，涨跌幅相对前一天（UTC）的参考价计算。
+密钥保存在 macOS 钥匙串或 Windows 凭据管理器中，请求时轮换使用。在「加密货币」「外汇」「已选」中搜索时，查询在本机完成。股票搜索词和自选股票代码会发送给腾讯行情。美股名称来自 Nasdaq Trader，查询英文公司名时会将自选港股代码发给 Yahoo Finance。市值换算汇率来自 Frankfurter。[fxapi.app](https://fxapi.app/) 接收自选货币对，用于对比前一天的汇率。行情可能延迟。
 
 ## 构建
 
-安装 Go 1.27.5 和 Xcode 命令行工具后，依次运行 `go test ./...` 和 `./build.sh` 生成 `dist/Ticker.app`。运行 `./package.sh` 可生成 DMG、ZIP 和 SHA-256 校验文件。
+使用 Go 1.27.5，运行 `go test ./...`。macOS 安装 Xcode 命令行工具后运行 `./package.sh`。构建 Windows 版可运行 `go run ./cmd/winbuild 0.7.0 amd64`，或将 `amd64` 替换为 `arm64`。产物位于 `dist/`。

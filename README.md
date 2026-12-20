@@ -1,33 +1,28 @@
-<img src="Assets/Ticker.png" width="112" alt="Ticker">
-
 # Ticker
 
-English · [简体中文](README_CN.md)
+English · [简体中文](README_CN.md) · [Download](https://github.com/paco0x/ticker/releases/latest)
 
-Track crypto, forex, US stocks, Hong Kong stocks, and mainland Chinese A-shares in your Mac’s menu bar. Requires macOS 15 or later on Apple Silicon or Intel.
+Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-shares from the macOS menu bar or Windows taskbar.
+
+![Ticker watchlist and price displays with sample Bitcoin and Ethereum quotes](Assets/watchlist-en.png)
 
 ## Install
 
-[Download the latest release](https://github.com/paco0x/ticker/releases/latest). Open the DMG, drag Ticker to Applications, and launch it from there.
-
-Ticker is ad hoc signed and has not been notarized by Apple. If macOS blocks it, verify the download source before following [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **macOS 15+** · Open the universal DMG and drag Ticker to Applications. Supports Apple Silicon and Intel. The app is ad hoc signed and has not been notarized. If blocked, verify the source and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **Windows 10/11** · Run the `amd64-setup.exe` installer for Intel or AMD, or `arm64-setup.exe` for Windows on Arm. You can also extract the matching ZIP to a writable folder and run `Ticker.exe`.
 
 ## Get started
 
-1. Right-click Ticker in the menu bar and open **Settings**. Stocks and forex need no key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api) in Settings.
-2. Search by name or symbol and check items to add them. Choose **Forex** to browse 23 pairs, including USD/CNY and USD/CNH.
-3. Click Ticker to open the watchlist. Click an item to pin or unpin it in the menu bar. Drag to reorder, or sort by symbol or USD market cap.
+1. Right-click the menu bar or tray icon and choose **Settings**. Stocks and forex work without a key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api).
+2. Search by name or symbol and click a row to add it. Click an item in the watchlist to pin or unpin it. Drag to reorder or sort by symbol or USD market cap.
+3. On Windows, choose one or two columns next to the tray. If space is tight, move prices outside the taskbar or show just the tray icon.
 
-Settings also controls refresh frequency, appearance, and launch at login. The interface follows your system language by default. You can choose English or Simplified Chinese in Settings.
+Ticker checks GitHub for signed updates at launch and every six hours. It installs them and restarts automatically unless disabled in Settings.
 
-Ticker checks GitHub for stable releases on launch and every six hours. It verifies the update signature, installs the update, and restarts. Disable automatic installation or choose **Check & install** in Settings. Updates require write access to the parent folder.
+## Privacy
 
-## Data and privacy
-
-Keys stay in macOS Keychain and rotate between CoinGecko requests. Searches under Crypto, Forex, and Selected stay local. Stock searches (including searches under All) and watched stock codes go to Tencent Finance. Stock quotes may be delayed. Nasdaq Trader supplies US stock names, Yahoo Finance receives watched Hong Kong symbols for English issuer names, and Frankfurter provides exchange rates for market caps.
-
-[fxapi.app](https://fxapi.app/) supplies exchange rates and receives the pairs you follow for historical comparisons. Rates may be delayed. Changes are relative to the previous UTC day.
+Keys rotate between requests and stay in macOS Keychain or Windows Credential Manager. Crypto, Forex and Selected searches stay local. Stock searches and watched stock codes go to Tencent Finance. Nasdaq Trader supplies US names, Yahoo Finance receives watched Hong Kong symbols for English names, and Frankfurter supplies conversion rates. [fxapi.app](https://fxapi.app/) receives watched currency pairs for previous-day comparisons. Quotes may be delayed.
 
 ## Build
 
-Install Go 1.27.5 and Xcode Command Line Tools. Run `go test ./...` and `./build.sh` to create `dist/Ticker.app`. Run `./package.sh` for the DMG, ZIP, and SHA-256 checksums.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.7.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

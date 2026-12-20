@@ -38,7 +38,7 @@ func (a *app) panel() {
 			})
 			ui.Divider()
 			ui.Row().Style(line).Children(func() {
-				ui.Text(a.t("Drag to reorder · Click to pin or unpin", "拖动排序 · 点击切换菜单栏显示")).Style(muted, flex)
+				ui.Text(a.t("Drag to reorder · Click to pin or unpin", "拖动排序 · 点击切换固定显示")).Style(muted, flex)
 				ui.Text(a.t("Price", "价格")).Style(muted, s.Width(90), s.TextAlign(s.End))
 				ui.Text(a.t("Change", "涨跌幅")).Style(muted, s.Width(70), s.TextAlign(s.End))
 			})
@@ -160,9 +160,10 @@ func (a *app) preferences() {
 					})
 				})
 				a.updateRow()
+				a.platformSettings()
 				ap := &a.cfg.Appearance
 				ui.Row().Style(line).Children(func() {
-					ui.Text(a.t("Menu bar", "菜单栏")).Style(strong)
+					ui.Text(a.barName()).Style(strong)
 					choice(ap.Style, styles, a.style, func(k string) { ap.Style = k; a.persist() })
 					ui.MenuButton(fmt.Sprintf("%d pt", ap.Size), func(m *ui.Menu) {
 						for i := 10; i <= 14; i++ {
@@ -194,7 +195,7 @@ func (a *app) preferences() {
 			ui.Dynamic(func() {
 				a.settings.Get()
 				if a.locked {
-					ui.Button(a.t("Retry Keychain", "重试钥匙串")).OnClick(func() {
+					ui.Button(a.t("Retry ", "重试") + a.vaultName()).OnClick(func() {
 						if keys, e := loadKeys(); e == nil {
 							a.keys = &ring{keys: keys}
 							a.locked = false
@@ -264,7 +265,7 @@ func (a *app) preferences() {
 			ui.List(a.rows, func(x asset) string { return x.ID }, func(x asset, r ui.ListRow) {
 				ui.Dynamic(func() { a.settings.Get(); a.resultRow(x) })
 			}).RowHeight(46).Style(s.Height(0), s.Grow(1), s.Width(s.Fill))
-			ui.Text(a.t("Click a row to add or remove it. Click in the watchlist to pin to the menu bar.", "点击整行加入或移除自选，在下拉菜单中点击即可切换菜单栏显示。")).Style(muted)
+			ui.Text(a.t("Click a row to add or remove it. Click in the watchlist to pin it.", "点击整行加入或移除自选，在下拉菜单中点击即可切换固定显示。")).Style(muted)
 		})
 	})
 }
