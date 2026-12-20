@@ -16,7 +16,7 @@ import (
 type app struct {
 	platformState
 	updateTimer                                 *time.Timer
-	updateStatus                                string
+	updateStatus, loginError                    string
 	cancelUpdate                                func()
 	issuers                                     map[string]issuer
 	cfg                                         config
@@ -24,7 +24,7 @@ type app struct {
 	selected, login, locked, first              bool
 	reveal, removing                            int
 	rateDate                                    string
-	failures                                    map[string]bool
+	failures                                    map[string]quoteFailure
 	prices                                      map[string]quote
 	rates                                       map[string]float64
 	names                                       map[string]string
@@ -47,7 +47,7 @@ type app struct {
 }
 
 func newApp() *app {
-	return &app{cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]bool{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil)}
+	return &app{cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil)}
 }
 func (a *app) zh() bool {
 	return a.cfg.Language == "zh-Hans" || a.cfg.Language == "system" && strings.HasPrefix(a.system, "zh")
@@ -322,7 +322,7 @@ func (a *app) sync(force bool) {
 					return
 				}
 				if e != nil || len(xs) == 0 {
-					a.message(a.t("Check CoinGecko keys or quota", "请检查 CoinGecko 密钥及额度"))
+					a.message("CoinGecko · " + a.reason(e))
 					return
 				}
 				a.coins = xs
@@ -414,10 +414,7 @@ func (a *app) refresh() {
 	a.refreshIssuers()
 	groups := map[string][]string{}
 	for _, x := range a.items() {
-		k := x.kind()
-		if x.Exchange != "" {
-			k = "stock"
-		}
+		k := x.quoteGroup()
 		groups[k] = append(groups[k], x.ID)
 	}
 	for k, ids := range groups {
@@ -470,21 +467,22 @@ func (a *app) refresh() {
 					a.rateDate = rates.Date
 				}
 				if k != "crypto" || a.keys == r {
-					a.failures[k] = err != nil || len(m) < len(ids)
-					a.paint()
+					now := time.Now()
+					a.recordResult(k, ids, m, err, now.Format("15:04:05"))
 					if len(m) > 0 {
 						maps.Copy(a.prices, m)
-						a.last = time.Now().Format("15:04")
-						a.paint()
+						a.last = now.Format("15:04:05")
 					}
 				}
-				if a.pending && !a.busy["crypto"] && !a.busy["stock"] && !a.busy["fx"] {
+				a.paint()
+				if a.pending && !a.refreshing() {
 					a.pending = false
 					a.refresh()
 				}
 			})
 		}()
 	}
+	bump(a.rev)
 }
 
 type marketRow struct {
@@ -495,23 +493,4 @@ type marketRow struct {
 type exchange struct {
 	Date  string
 	Rates map[string]float64
-}
-
-func (a *app) warning() string {
-	for _, x := range a.items() {
-		k := x.kind()
-		if k == "crypto" && len(a.keys.keys) == 0 {
-			return a.t("Add a CoinGecko key in Settings", "在设置中添加 CoinGecko 密钥")
-		}
-		if x.Exchange != "" {
-			k = "stock"
-			if x.currency() != "USD" && a.rates[x.currency()] == 0 && a.cfg.Mode != "manual" && (a.cfg.Mode == "market" || a.cfg.Mode == "follow" && a.cfg.Order == "market") {
-				return a.t("FX rates unavailable", "汇率暂不可用")
-			}
-		}
-		if a.failures[k] {
-			return a.t("Some quotes may be stale", "部分行情可能已过期")
-		}
-	}
-	return ""
 }

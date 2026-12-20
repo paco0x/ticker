@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -38,7 +39,7 @@ func (a *app) hitStatus(p mygo.Point) bool {
 	return inside(a.tray.Bounds()) || a.strip.IsVisible() && inside(a.strip.Bounds())
 }
 func (a *app) position() {
-	a.win.SetBounds(flyoutRect(a.panelAnchor, a.panelDisplay.WorkArea, len(a.cfg.Menu)))
+	a.win.SetBounds(flyoutRect(a.panelAnchor, a.panelDisplay.WorkArea, a.panelRows(), a.panelWidth()))
 }
 func (a *app) setupStatus() {
 	a.tray.SetIcon(trayIcon, false)
@@ -71,7 +72,16 @@ func (a *app) paintStatus() {
 	if tip == "" {
 		tip = "Ticker"
 	}
-	a.tray.SetToolTip(tip + "  ·  " + a.last)
+	// The Windows tray tooltip holds only 127 UTF-16 units.
+	if issues := a.warnings(); len(issues) > 0 {
+		tip = "⚠ " + issues[0]
+		if len(issues) > 1 {
+			tip = fmt.Sprintf("⚠ %d %s · %s", len(issues), a.t("warnings", "条提醒"), issues[0])
+		}
+	} else {
+		tip += "  ·  " + a.refreshStatus()
+	}
+	a.tray.SetToolTip(tip)
 	a.page = 0
 	a.ticks = 0
 	a.showPage()
@@ -158,4 +168,8 @@ func (a *app) placeStrip() {
 		// HWND_TOPMOST, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE.
 		topmost.Call(a.strip.NativeHandle(), ^uintptr(0), 0, 0, 0, 0, 0x13)
 	}
+}
+
+func (a *app) loginHint() string {
+	return a.t("Check Settings → Apps → Startup", "请检查设置 → 应用 → 启动")
 }

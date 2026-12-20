@@ -62,10 +62,10 @@ func TestShowcase(t *testing.T) {
 				})
 				ui.Text(a.t("Windows taskbar", "Windows 任务栏")).Style(place(48, 205), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
 				ui.Box().Style(place(48, 230), s.Width(float32(g.width)), s.Height(float32(g.height)), s.Radius(6), shadow).Children(func() { a.drawGrid(g, func() {}) })
-				ui.Box().Style(place(330, 66), s.Width(474), s.Height(188), s.Radius(14), s.Background(s.Hex("#ffffff")), shadow).Children(a.panel)
+				ui.Box().Style(place(330, 66), s.Width(panelWidth), s.Height(188), s.Radius(14), s.Background(s.Hex("#ffffff")), shadow).Children(a.panel)
 			})
 		}
-		u := ui.NewTester(view, 844, 320)
+		u := ui.NewTester(view, 370+panelWidth, 320)
 		u.SetScale(2)
 		u.Frame()
 		f, e := os.Create("Assets/watchlist-" + lang + ".png")

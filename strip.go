@@ -67,8 +67,8 @@ func (a *app) drawGrid(g priceGrid, toggle func()) {
 }
 
 // The taskbar can be docked on any edge. Keep the watchlist inside its work area.
-func flyoutRect(anchor, area mygo.Rectangle, count int) mygo.Rectangle {
-	w := min(474, area.Width)
+func flyoutRect(anchor, area mygo.Rectangle, count, width int) mygo.Rectangle {
+	w := min(width, area.Width)
 	h := min(area.Height, 132+min(max(1, count), max(1, area.Height/56))*28)
 	x := anchor.X + (anchor.Width-w)/2
 	y := anchor.Y - h - 5

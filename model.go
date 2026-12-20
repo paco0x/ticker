@@ -28,6 +28,7 @@ type config struct {
 	TrayLayout            string
 	AboveTaskbar          bool
 	DisableUpdates        bool
+	ShowTypeColumn        bool
 	Menu, Bar             []string
 	Stocks                map[string]asset
 	Seconds               int

@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -27,14 +31,31 @@ func fetch(addr string, k account) ([]byte, error) {
 	}
 	return download(req)
 }
+
+type httpFailure struct {
+	host string
+	code int
+}
+
+func (e httpFailure) Error() string { return fmt.Sprintf("%s: HTTP %d", e.host, e.code) }
 func download(req *http.Request) ([]byte, error) {
-	resp, e := client.Do(req)
+	// Client.Timeout can mask an outstanding resolver call with a generic deadline error.
+	var resolving atomic.Bool
+	trace := &httptrace.ClientTrace{
+		DNSStart: func(httptrace.DNSStartInfo) { resolving.Store(true) },
+		DNSDone:  func(httptrace.DNSDoneInfo) { resolving.Store(false) },
+		GotConn:  func(httptrace.GotConnInfo) { resolving.Store(false) },
+	}
+	resp, e := client.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
 	if e != nil {
+		if resolving.Load() && errors.Is(e, context.DeadlineExceeded) {
+			return nil, &net.DNSError{Name: req.URL.Hostname(), Err: "lookup timed out", IsTimeout: true}
+		}
 		return nil, e
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("%s: HTTP %d", req.URL.Host, resp.StatusCode)
+		return nil, httpFailure{req.URL.Host, resp.StatusCode}
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 }

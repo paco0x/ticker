@@ -10,7 +10,7 @@ func (a *app) setupStatus()      {}
 func (a *app) platformSettings() {}
 func (a *app) paintStatus() {
 	a.tray.SetTitle(a.title())
-	a.tray.SetToolTip("Ticker  ·  " + a.last)
+	a.tray.SetToolTip("Ticker  ·  " + a.refreshStatus() + a.warningTip())
 	statusFont(a.cfg.Appearance)
 }
 func (a *app) barName() string             { return a.t("Menu bar", "菜单栏") }
@@ -58,8 +58,8 @@ func statusFont(style appearance) objc.ID {
 func inBar(p mygo.Point, r mygo.Rectangle, d mygo.Display) bool {
 	return p.X >= r.X && p.X < r.X+r.Width && p.Y >= min(d.Bounds.Y, r.Y) && p.Y <= max(d.WorkArea.Y, r.Y+r.Height)
 }
-func panelRect(r, area mygo.Rectangle, n int) mygo.Rectangle {
-	w := min(474, area.Width)
+func panelRect(r, area mygo.Rectangle, n, width int) mygo.Rectangle {
+	w := min(width, area.Width)
 	h := min(area.Height, 132+min(max(1, n), max(1, area.Height/56))*28)
 	x := max(area.X, min(r.X+(r.Width-w)/2, area.X+area.Width-w))
 	y := min(area.Y+area.Height-h, max(area.Y, r.Y+r.Height)+4)
@@ -67,7 +67,7 @@ func panelRect(r, area mygo.Rectangle, n int) mygo.Rectangle {
 }
 func (a *app) position() {
 	r, d := a.panelAnchor, a.panelDisplay
-	a.win.SetBounds(panelRect(r, d.WorkArea, len(a.cfg.Menu)))
+	a.win.SetBounds(panelRect(r, d.WorkArea, a.panelRows(), a.panelWidth()))
 }
 func fallbackAnchor(p mygo.Point, d mygo.Display, width int) mygo.Rectangle {
 	width = max(width, 32)
@@ -75,3 +75,7 @@ func fallbackAnchor(p mygo.Point, d mygo.Display, width int) mygo.Rectangle {
 }
 
 type platformState struct{}
+
+func (a *app) loginHint() string {
+	return a.t("Check System Settings → General → Login Items", "请检查系统设置 → 通用 → 登录项")
+}

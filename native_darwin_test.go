@@ -68,7 +68,7 @@ func TestMenuEdges(t *testing.T) {
 	if inBar(mygo.Point{X: -10, Y: 16}, r, d) || inBar(mygo.Point{X: -60, Y: 36}, r, d) {
 		t.Fatal()
 	}
-	b := panelRect(r, d.WorkArea, 100)
+	b := panelRect(r, d.WorkArea, 100, panelWidth)
 	if b.X+b.Width > 0 || b.Height != 132+16*28 {
 		t.Fatal(b)
 	}

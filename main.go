@@ -42,13 +42,14 @@ func (a *app) mount() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Width: 474, Height: 240, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, AlwaysOnTop: true, SkipTaskbar: true, Content: ui.View(a.panel)})
+	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Width: a.panelWidth(), Height: 240, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, AlwaysOnTop: true, SkipTaskbar: true, Content: ui.View(a.panel)})
 	hideOnClose(a.win)
 	a.win.OnBlur(func() {
 		if !a.hitStatus(mygo.Screen.CursorScreenPoint()) {
 			a.win.Hide()
 		}
 	})
+	a.tray.SetAccessibilityLabel("Ticker")
 	a.setupStatus()
 	a.tray.OnClick(func() { a.togglePanel(a.tray.Bounds()) })
 	a.tray.OnRightClick(a.quick)
@@ -75,6 +76,12 @@ func (a *app) open() {
 	if a.prefs == nil {
 		a.prefs = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Width: 740, Height: 680, MinWidth: 680, MinHeight: 520, Hidden: true, Content: ui.View(a.preferences)})
 		hideOnClose(a.prefs)
+		a.prefs.OnFocus(func() {
+			if enabled := mygo.App.OpenAtLogin(); enabled != a.login {
+				a.login, a.loginError = enabled, ""
+				bump(a.settings)
+			}
+		})
 		a.prefs.OnBlur(func() { a.reveal = 0; a.removing = 0; bump(a.settings) })
 	}
 	a.filter()

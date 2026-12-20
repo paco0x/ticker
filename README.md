@@ -14,7 +14,7 @@ Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-sh
 ## Get started
 
 1. Right-click the menu bar or tray icon and choose **Settings**. Stocks and forex work without a key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api).
-2. Search by name or symbol and click a row to add it. Click an item in the watchlist to pin or unpin it. Drag to reorder or sort by symbol or USD market cap.
+2. Search by name or symbol and click a row to add it. Click an item in the watchlist to pin or unpin it. Drag to reorder or sort by symbol or USD market cap. Enable **Show type column** in Settings to see each instrument’s market or asset type.
 3. On Windows, choose one or two columns next to the tray. If space is tight, move prices outside the taskbar or show just the tray icon.
 
 Ticker checks GitHub for signed updates at launch and every six hours. It installs them and restarts automatically unless disabled in Settings.
@@ -25,4 +25,4 @@ Keys rotate between requests and stay in macOS Keychain or Windows Credential Ma
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.7.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.8.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

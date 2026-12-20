@@ -101,9 +101,12 @@ func shot(u *ui.Tester, name string) {
 func TestPanel(t *testing.T) {
 	a := sample()
 	a.keys.keys = []account{{"Demo", "test-only-key"}}
-	u := ui.NewTester(a.panel, 474, 188)
+	u := ui.NewTester(a.panel, panelWidth, 188)
 	defer u.Close()
 	shot(u, "panel")
+	if a.panelWidth() != 474 || u.HasText("Type") || u.HasText("Crypto") {
+		t.Fatal(u.Texts())
+	}
 	if err := u.Click("Ethereum"); err != nil || !slices.Contains(a.cfg.Bar, "ethereum") {
 		t.Fatal(err, u.Texts(), a.cfg)
 	}
@@ -141,9 +144,15 @@ func TestSettings(t *testing.T) {
 	if err := u.Click("Bold"); err != nil || !a.cfg.Appearance.Bold {
 		t.Fatal(err, a.cfg)
 	}
+	if err := u.Click("Show type column"); err != nil || a.panelWidth() != 610 {
+		t.Fatal(err, a.cfg)
+	}
 	a.cfg.Language = "zh-Hans"
 	a.lang.Set("zh-Hans")
 	u.Frame()
+	if err := u.Click("显示类型列"); err != nil || a.panelWidth() != 474 {
+		t.Fatal(err, a.cfg)
+	}
 	if !u.HasText("加粗") {
 		t.Fatal(u.Texts())
 	}
@@ -220,5 +229,35 @@ func TestAutomaticUpgradeOnce(t *testing.T) {
 	got, first = loadPreferences(path, func() (config, error) { t.Fatal("repeated migration"); return old, nil })
 	if first || got.Seconds != 60 {
 		t.Fatal(got)
+	}
+}
+
+func TestPanelAssetTypes(t *testing.T) {
+	a := sample()
+	a.cfg.Mode = "manual"
+	a.last = "22:59:01"
+	a.prices["fx:USD/CNY"] = quote{Value: 6.7046, Change: ptr(0.01)}
+	a.keys.keys = []account{{"Demo", "test-only-key"}}
+	a.cfg.Menu = []string{"bitcoin", "fx:USD/CNY"}
+	a.reindex()
+	for _, x := range []asset{
+		{ID: "stock:usNVDA", Exchange: "nasdaq", Symbol: "NVDA", Name: "NVIDIA Corporation"},
+		{ID: "stock:hk02015", Exchange: "hk", Symbol: "02015", Name: "理想汽车", Alias: "LI AUTO-W"},
+		{ID: "stock:sh600000", Exchange: "sh", Symbol: "600000", Name: "浦发银行"},
+	} {
+		a.cfg.selectAsset(x)
+		a.prices[x.ID] = quote{Value: 44.46, Change: ptr(0.4)}
+	}
+	for lang, labels := range map[string][]string{"en": {"Type", "Crypto", "US Stock", "Hong Kong Stock", "A-shares", "Forex"}, "zh-Hans": {"类型", "加密货币", "美股", "港股", "A 股", "外汇"}} {
+		a.cfg.Language = lang
+		a.cfg.ShowTypeColumn = true
+		u := ui.NewTester(a.panel, float32(a.panelWidth()), 272)
+		for _, label := range labels {
+			if !u.HasText(label) {
+				t.Errorf("missing %s in %v", label, u.Texts())
+			}
+		}
+		shot(u, "types-"+lang)
+		u.Close()
 	}
 }

@@ -9,12 +9,22 @@ import (
 	"strings"
 )
 
+const panelWidth = 474
+
+func (a *app) panelWidth() int {
+	if a.cfg.ShowTypeColumn {
+		return 610
+	}
+	return panelWidth
+}
+
 var (
-	line   = s.Of(s.Align(s.Center), s.Gap(8), s.Width(s.Fill))
-	muted  = s.Of(s.TextColor(s.Palette.TextMuted), s.FontSize(12), s.NoWrap(true))
-	strong = s.Of(s.FontWeight(s.Bold), s.NoWrap(true))
-	flex   = s.Of(s.Grow(1), s.Width(0), s.NoWrap(true))
-	hover  = s.Of(s.Hover(s.Background(s.Palette.SurfaceHover)), s.Radius(6))
+	typeColumn = s.Of(s.Width(112), s.NoWrap(true), s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+	line       = s.Of(s.Align(s.Center), s.Gap(8), s.Width(s.Fill))
+	muted      = s.Of(s.TextColor(s.Palette.TextMuted), s.FontSize(12), s.NoWrap(true))
+	strong     = s.Of(s.FontWeight(s.Bold), s.NoWrap(true))
+	flex       = s.Of(s.Grow(1), s.Width(0), s.NoWrap(true))
+	hover      = s.Of(s.Hover(s.Background(s.Palette.SurfaceHover)), s.Radius(6))
 )
 
 func (a *app) panel() {
@@ -33,14 +43,19 @@ func (a *app) panel() {
 						m.Item(a.label(k)).Checked(a.cfg.Mode == k).OnClick(func() { a.cfg.Mode = k; a.persist() })
 					}
 				})
-				ui.Text(a.last).Style(muted)
-				ui.Button("↻").OnClick(a.refresh)
+				if !a.refreshing() {
+					ui.Text(a.refreshStatus()).Style(muted).Tooltip(a.t("Last successful quote update", "最近一次成功获取报价"))
+				}
+				a.refreshButton(false)
 			})
 			ui.Divider()
-			ui.Row().Style(line).Children(func() {
+			ui.Row().Style(line, s.Padding(0, 4)).Children(func() {
 				ui.Text(a.t("Drag to reorder · Click to pin or unpin", "拖动排序 · 点击切换固定显示")).Style(muted, flex)
-				ui.Text(a.t("Price", "价格")).Style(muted, s.Width(90), s.TextAlign(s.End))
-				ui.Text(a.t("Change", "涨跌幅")).Style(muted, s.Width(70), s.TextAlign(s.End))
+				if a.cfg.ShowTypeColumn {
+					ui.Text(a.t("Type", "类型")).Style(typeColumn)
+				}
+				ui.Text(a.t("Price", "价格")).Style(muted, s.Width(103), s.TextAlign(s.End))
+				ui.Text(a.t("Change", "涨跌幅")).Style(muted, s.Width(67), s.TextAlign(s.End))
 			})
 		})
 		ui.ScrollView().Style(s.Height(0), s.Grow(1), s.Width(s.Fill)).Children(func() {
@@ -57,11 +72,20 @@ func (a *app) panel() {
 		ui.Divider()
 		ui.Dynamic(func() {
 			a.rev.Get()
+			warnings := a.warnings()
+			for _, msg := range warnings {
+				short := msg
+				if parts := strings.SplitN(msg, " · ", 4); len(parts) == 4 && strings.Count(parts[3], ", ") >= 3 {
+					symbols := strings.Split(parts[3], ", ")
+					short = strings.Join(parts[:3], " · ") + " · " + strings.Join(symbols[:2], ", ") + fmt.Sprintf(" +%d", len(symbols)-2)
+				}
+				ui.Text("⚠ "+short).Style(s.Width(s.Fill), s.FontSize(12), s.NoWrap(true), s.TextColor(s.RGB(222, 135, 34))).Tooltip(msg)
+			}
 			ui.Row().Style(line).Children(func() {
 				ui.Button(a.t("Settings", "设置")).OnClick(a.open)
 				ui.Spacer()
-				if warn := a.warning(); warn != "" {
-					ui.Text(warn).Style(muted)
+				if len(warnings) > 0 && a.last != "" {
+					ui.Text(a.t("Some prices may be outdated", "部分价格可能已过期")).Style(muted)
 				} else {
 					ui.Text("CoinGecko").Style(muted).OnClick(func() { mygo.Shell.OpenExternal("https://www.coingecko.com") })
 				}
@@ -118,10 +142,24 @@ func (a *app) quoteRow(x asset) {
 		ui.Text(pick(slices.Contains(a.cfg.Bar, x.ID), "", "✓")).Style(strong, s.Width(13))
 		ui.Text(symbol).Style(strong, s.Width(74))
 		ui.Text(name).Style(flex)
+		if a.cfg.ShowTypeColumn {
+			ui.Text(a.assetType(x)).Style(typeColumn)
+		}
 		ui.Text(x.price(q.Value, false)).Style(style, strong, s.Width(103))
 		ui.Text(delta).Style(style, s.Width(67))
 	})
 }
+func (a *app) assetType(x asset) string {
+	switch k := x.kind(); k {
+	case "us":
+		return a.t("US Stock", "美股")
+	case "hk":
+		return a.t("Hong Kong Stock", "港股")
+	default:
+		return a.label(k)
+	}
+}
+
 func (a *app) label(k string) string {
 	labels := map[string][2]string{
 		"symbol": {"A–Z", "首字母"}, "market": {"Market cap ↓", "市值 ↓"}, "volume": {"24h volume ↓", "24 小时交易量 ↓"}, "follow": {"Follow settings", "跟随设置"},
@@ -152,13 +190,21 @@ func (a *app) preferences() {
 					ui.Spacer()
 					choice(a.cfg.Language, []string{"system", "en", "zh-Hans"}, a.label, func(k string) { a.cfg.Language = k; a.refreshIssuers(); a.lang.Set(k); a.persist(); a.filter() })
 					check(a.login, a.t("Launch at login", "登录时启动"), func(v bool) {
-						if mygo.App.SetOpenAtLogin(v) != nil {
-							a.message(a.t("Login item unavailable", "无法更新登录项"))
-						}
+						err := mygo.App.SetOpenAtLogin(v)
 						a.login = mygo.App.OpenAtLogin()
+						a.loginError = ""
+						if a.login != v {
+							a.loginError = a.loginHint()
+							if err != nil {
+								a.loginError += " · " + strings.TrimPrefix(err.Error(), "mygo: ")
+							}
+						}
 						bump(a.settings)
 					})
 				})
+				if a.loginError != "" {
+					ui.Text(a.loginError).Style(s.Width(s.Fill), s.FontSize(12), s.TextColor(s.RGB(222, 135, 34))).Tooltip(a.loginError)
+				}
 				a.updateRow()
 				a.platformSettings()
 				ap := &a.cfg.Appearance
@@ -171,6 +217,7 @@ func (a *app) preferences() {
 						}
 					})
 					check(ap.Bold, a.t("Bold", "加粗"), func(v bool) { ap.Bold = v; a.persist() })
+					check(a.cfg.ShowTypeColumn, a.t("Show type column", "显示类型列"), func(v bool) { a.cfg.ShowTypeColumn = v; a.persist() })
 					ui.Spacer()
 					ui.Text(a.t("Refresh", "刷新间隔")).Style(muted)
 					ui.MenuButton(a.interval(a.cfg.Seconds), func(m *ui.Menu) {
@@ -243,7 +290,7 @@ func (a *app) preferences() {
 				ui.Divider()
 				ui.Row().Style(line).Children(func() {
 					ui.Text(fmt.Sprint(len(a.coins)) + a.t(" coins", " 个代币")).Style(muted)
-					ui.Button("↻").OnClick(func() { a.sync(true); a.refresh() })
+					ui.Dynamic(func() { a.rev.Get(); a.refreshButton(true) })
 					ui.Spacer()
 					choice(a.src, []string{"all", "crypto", "us", "hk", "cn", "fx"}, a.label, func(k string) { a.src = k; bump(a.settings); a.filter() })
 					choice(a.cfg.Order, []string{"market", "volume", "symbol"}, a.label, func(k string) { a.cfg.Order = k; a.sync(false); a.persist() })
@@ -304,4 +351,20 @@ func (a *app) source(x asset) string {
 		return a.label("fx")
 	}
 	return "CoinGecko"
+}
+
+func (a *app) refreshButton(syncCoins bool) {
+	if a.refreshing() {
+		ui.Button(a.refreshStatus()).Disabled(true)
+		return
+	}
+	ui.Button("↻").OnClick(func() {
+		if a.refreshing() {
+			return
+		}
+		if syncCoins {
+			a.sync(true)
+		}
+		a.refresh()
+	})
 }
