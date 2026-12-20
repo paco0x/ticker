@@ -2,22 +2,22 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version=${VERSION:-0.5.2}
+version=${VERSION:-0.6.0}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
-flags=(-c release --scratch-path .build/universal --arch arm64 --arch x86_64)
-swift build "${flags[@]}"
-bin=$(swift build "${flags[@]}" --show-bin-path)
-archs=$(lipo -archs "$bin/Ticker")
-echo "Ticker: $archs"
-[[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || exit 1
-
-mkdir -p dist
+mkdir -p dist .build
 work=$(mktemp -d "$PWD/.build/ticker.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 app="$work/Ticker.app"
 icons="$work/Ticker.iconset"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
-cp "$bin/Ticker" "$app/Contents/MacOS/Ticker"
+source ./update-flags.sh
+for arch in arm64 amd64; do
+    CGO_ENABLED=0 GOARCH="$arch" go build -trimpath -tags mygo_updates -ldflags "$flags" -o "$work/$arch" .
+done
+lipo -create "$work/arm64" "$work/amd64" -output "$app/Contents/MacOS/Ticker"
+archs=$(lipo -archs "$app/Contents/MacOS/Ticker")
+echo "Ticker: $archs"
+[[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || exit 1
 for size in 16 32 128 256 512; do
     for scale in 1 2; do
         pixels=$((size * scale))

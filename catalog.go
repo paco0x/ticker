@@ -1,0 +1,27 @@
+package main
+
+var forex = []asset{
+	{ID: "fx:USD/CNY", Symbol: "USD/CNY", Name: "US Dollar / Yuan", Alias: "美元兑人民币"},
+	{ID: "fx:USD/CNH", Symbol: "USD/CNH", Name: "US Dollar / Offshore Yuan", Alias: "美元兑离岸人民币"},
+	{ID: "fx:USD/HKD", Symbol: "USD/HKD", Name: "US Dollar / HK Dollar", Alias: "美元兑港币"},
+	{ID: "fx:USD/JPY", Symbol: "USD/JPY", Name: "US Dollar / Yen", Alias: "美元兑日元"},
+	{ID: "fx:EUR/USD", Symbol: "EUR/USD", Name: "Euro / US Dollar", Alias: "欧元兑美元"},
+	{ID: "fx:GBP/USD", Symbol: "GBP/USD", Name: "Pound / US Dollar", Alias: "英镑兑美元"},
+	{ID: "fx:AUD/USD", Symbol: "AUD/USD", Name: "Australian Dollar / USD", Alias: "澳元兑美元"},
+	{ID: "fx:NZD/USD", Symbol: "NZD/USD", Name: "NZ Dollar / USD", Alias: "新西兰元兑美元"},
+	{ID: "fx:USD/SGD", Symbol: "USD/SGD", Name: "US Dollar / Singapore Dollar", Alias: "美元兑新加坡元"},
+	{ID: "fx:USD/TWD", Symbol: "USD/TWD", Name: "US Dollar / Taiwan Dollar", Alias: "美元兑新台币"},
+	{ID: "fx:USD/KRW", Symbol: "USD/KRW", Name: "US Dollar / Won", Alias: "美元兑韩元"},
+	{ID: "fx:USD/CAD", Symbol: "USD/CAD", Name: "US Dollar / Canadian Dollar", Alias: "美元兑加元"},
+	{ID: "fx:USD/CHF", Symbol: "USD/CHF", Name: "US Dollar / Swiss Franc", Alias: "美元兑瑞士法郎"},
+	{ID: "fx:USD/THB", Symbol: "USD/THB", Name: "US Dollar / Baht", Alias: "美元兑泰铢"},
+	{ID: "fx:EUR/CNY", Symbol: "EUR/CNY", Name: "Euro / Yuan", Alias: "欧元兑人民币"},
+	{ID: "fx:HKD/CNY", Symbol: "HKD/CNY", Name: "HK Dollar / Yuan", Alias: "港币兑人民币"},
+	{ID: "fx:JPY/CNY", Symbol: "JPY/CNY", Name: "Yen / Yuan", Alias: "日元兑人民币"},
+	{ID: "fx:GBP/CNY", Symbol: "GBP/CNY", Name: "Pound / Yuan", Alias: "英镑兑人民币"},
+	{ID: "fx:AUD/CNY", Symbol: "AUD/CNY", Name: "Australian Dollar / Yuan", Alias: "澳元兑人民币"},
+	{ID: "fx:SGD/CNY", Symbol: "SGD/CNY", Name: "Singapore Dollar / Yuan", Alias: "新加坡元兑人民币"},
+	{ID: "fx:CAD/CNY", Symbol: "CAD/CNY", Name: "Canadian Dollar / Yuan", Alias: "加元兑人民币"},
+	{ID: "fx:EUR/JPY", Symbol: "EUR/JPY", Name: "Euro / Yen", Alias: "欧元兑日元"},
+	{ID: "fx:EUR/GBP", Symbol: "EUR/GBP", Name: "Euro / Pound", Alias: "欧元兑英镑"},
+}

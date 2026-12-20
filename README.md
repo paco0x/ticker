@@ -14,18 +14,20 @@ Ticker is ad hoc signed and has not been notarized by Apple. If macOS blocks it,
 
 ## Get started
 
-1. Right-click Ticker in the menu bar and open **Settings**. Stocks and forex need no key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api) under **Manage Keys**.
+1. Right-click Ticker in the menu bar and open **Settings**. Stocks and forex need no key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api) in Settings.
 2. Search by name or symbol and check items to add them. Choose **Forex** to browse 23 pairs, including USD/CNY and USD/CNH.
 3. Click Ticker to open the watchlist. Click an item to pin or unpin it in the menu bar. Drag to reorder, or sort by symbol or USD market cap.
 
-Settings also controls refresh frequency, appearance, and launch at login. The interface follows your system language by default. You can choose English or Simplified Chinese under **Language**.
+Settings also controls refresh frequency, appearance, and launch at login. The interface follows your system language by default. You can choose English or Simplified Chinese in Settings.
+
+Ticker checks GitHub for stable releases on launch and every six hours. It verifies the update signature, installs the update, and restarts. Disable automatic installation or choose **Check & install** in Settings. Updates require write access to the parent folder.
 
 ## Data and privacy
 
-Keys stay in macOS Keychain and rotate between CoinGecko requests. Searches under Crypto, Forex, and Selected stay local. Stock searches (including searches under All) and watched stock codes go to Tencent Finance. Stock quotes may be delayed. Nasdaq Trader supplies US stock names, and Frankfurter provides exchange rates for market caps.
+Keys stay in macOS Keychain and rotate between CoinGecko requests. Searches under Crypto, Forex, and Selected stay local. Stock searches (including searches under All) and watched stock codes go to Tencent Finance. Stock quotes may be delayed. Nasdaq Trader supplies US stock names, Yahoo Finance receives watched Hong Kong symbols for English issuer names, and Frankfurter provides exchange rates for market caps.
 
 [fxapi.app](https://fxapi.app/) supplies exchange rates and receives the pairs you follow for historical comparisons. Rates may be delayed. Changes are relative to the previous UTC day.
 
 ## Build
 
-With Xcode 16 or later, run `swift test` and `./build.sh` to create `dist/Ticker.app`. Run `./package.sh` for the DMG, ZIP, and SHA-256 checksums.
+Install Go 1.27.5 and Xcode Command Line Tools. Run `go test ./...` and `./build.sh` to create `dist/Ticker.app`. Run `./package.sh` for the DMG, ZIP, and SHA-256 checksums.
