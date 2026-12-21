@@ -171,6 +171,11 @@ func (a *app) togglePanel(r mygo.Rectangle) {
 		r = fallbackAnchor(p, d, r.Width)
 	}
 	a.panelAnchor, a.panelDisplay = r, d
+	if a.editing || a.detailError != "" {
+		a.editing = false
+		a.detailError = ""
+		bump(a.rev)
+	}
 	a.position()
 	a.win.Show()
 	a.win.Focus()

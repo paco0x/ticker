@@ -14,6 +14,9 @@ import (
 )
 
 type app struct {
+	editing     bool
+	openURL     func(string) error
+	detailError string
 	platformState
 	updateTimer                                 *time.Timer
 	updateStatus, loginError                    string
@@ -47,7 +50,7 @@ type app struct {
 }
 
 func newApp() *app {
-	return &app{cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil)}
+	return &app{openURL: mygo.Shell.OpenExternal, cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil)}
 }
 func (a *app) zh() bool {
 	return a.cfg.Language == "zh-Hans" || a.cfg.Language == "system" && strings.HasPrefix(a.system, "zh")

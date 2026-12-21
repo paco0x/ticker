@@ -100,6 +100,8 @@ func shot(u *ui.Tester, name string) {
 }
 func TestPanel(t *testing.T) {
 	a := sample()
+	var opened []string
+	a.openURL = func(link string) error { opened = append(opened, link); return nil }
 	a.keys.keys = []account{{"Demo", "test-only-key"}}
 	u := ui.NewTester(a.panel, panelWidth, 188)
 	defer u.Close()
@@ -107,19 +109,49 @@ func TestPanel(t *testing.T) {
 	if a.panelWidth() != 474 || u.HasText("Type") || u.HasText("Crypto") {
 		t.Fatal(u.Texts())
 	}
+	if err := u.Click("Ethereum"); err != nil || !slices.Equal(opened, []string{"https://www.coingecko.com/en/coins/ethereum"}) || slices.Contains(a.cfg.Bar, "ethereum") {
+		t.Fatal(err, opened, a.cfg.Bar)
+	}
+	if err := u.Click("Edit"); err != nil || !u.HasText("Done") || u.HasText("Price") {
+		t.Fatal(err, u.Texts())
+	}
+	shot(u, "edit")
+	box, _ := u.Find("Bitcoin")
+	u.ClickAt(ui.Point{X: 24, Y: box.Y + 6})
+	if len(a.cfg.Bar) != 0 {
+		t.Fatal("checkbox did not unpin Bitcoin", a.cfg.Bar)
+	}
+	u.ClickAt(ui.Point{X: 24, Y: box.Y + 6})
+	if !slices.Equal(a.cfg.Bar, []string{"bitcoin"}) {
+		t.Fatal(a.cfg.Bar)
+	}
 	if err := u.Click("Ethereum"); err != nil || !slices.Contains(a.cfg.Bar, "ethereum") {
 		t.Fatal(err, u.Texts(), a.cfg)
 	}
-	p, _ := u.Find("Bitcoin")
-	q, _ := u.Find("Ethereum")
-	u.Drag(ui.Point{X: p.X + 6, Y: p.Y + 5}, ui.Point{X: q.X + 6, Y: q.Y + 6})
-	if a.cfg.Menu[0] != "ethereum" || a.title() != "Ξ 1,441   ₿ 44,519" {
-		t.Fatal(a.cfg, a.title())
+	if u.HasText("↑") || u.HasText("↓") {
+		t.Fatal(u.Texts())
+	}
+	grip, ok := u.Find("≡")
+	if !ok {
+		t.Fatal("missing drag handle")
+	}
+	for _, x := range []float32{box.X + 6, 24, 54, 300, grip.X + 6} {
+		first, second := a.cfg.Menu[0], a.cfg.Menu[1]
+		u.Drag(ui.Point{X: x, Y: box.Y + 6}, ui.Point{X: x, Y: box.Y + 34})
+		if !slices.Equal(a.cfg.Menu, []string{second, first}) || !slices.Equal(a.cfg.Bar, []string{"bitcoin", "ethereum"}) {
+			t.Fatalf("drag at x=%v: menu=%v pinned=%v", x, a.cfg.Menu, a.cfg.Bar)
+		}
+	}
+	if a.title() != "Ξ 1,441   ₿ 44,519" {
+		t.Fatal(a.title())
+	}
+	if err := u.Click("Done"); err != nil || !u.HasText("Edit") || u.HasText("≡") || len(opened) != 1 {
+		t.Fatal(err, u.Texts(), opened)
 	}
 	if err := u.RightClick("Bitcoin"); err != nil {
 		t.Fatal(err)
 	}
-	if err := u.ChooseMenuItem("Remove from watchlist"); err != nil || len(a.cfg.Bar) != 1 {
+	if err := u.ChooseMenuItem("Remove from watchlist"); err != nil || len(a.cfg.Bar) != 1 || len(opened) != 1 {
 		t.Fatal(err, u.Texts(), a.cfg)
 	}
 }
@@ -258,6 +290,13 @@ func TestPanelAssetTypes(t *testing.T) {
 			}
 		}
 		shot(u, "types-"+lang)
+		if err := u.Click(a.t("Edit", "编辑")); err != nil || !u.HasText(a.t("Done", "完成")) {
+			t.Fatal(err, u.Texts())
+		}
+		shot(u, "edit-"+lang)
+		if err := u.Click(a.t("Done", "完成")); err != nil {
+			t.Fatal(err)
+		}
 		u.Close()
 	}
 }

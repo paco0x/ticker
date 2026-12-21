@@ -38,19 +38,30 @@ func (a *app) panel() {
 			ui.Row().Style(line).Children(func() {
 				ui.Text("Ticker").Style(strong, s.FontSize(16))
 				ui.Spacer()
-				ui.MenuButton(a.t("Sort", "排序"), func(m *ui.Menu) {
-					for _, k := range []string{"symbol", "market", "follow"} {
-						m.Item(a.label(k)).Checked(a.cfg.Mode == k).OnClick(func() { a.cfg.Mode = k; a.persist() })
+				if a.editing {
+					ui.MenuButton(a.t("Sort", "排序"), func(m *ui.Menu) {
+						for _, k := range []string{"symbol", "market", "follow"} {
+							m.Item(a.label(k)).Checked(a.cfg.Mode == k).OnClick(func() { a.cfg.Mode = k; a.persist() })
+						}
+					})
+
+					ui.PrimaryButton(a.t("Done", "完成")).OnClick(func() { a.editing = false; bump(a.rev) })
+				} else {
+					if !a.refreshing() {
+						ui.Text(a.refreshStatus()).Style(muted).Tooltip(a.t("Last successful quote update", "最近一次成功获取报价"))
 					}
-				})
-				if !a.refreshing() {
-					ui.Text(a.refreshStatus()).Style(muted).Tooltip(a.t("Last successful quote update", "最近一次成功获取报价"))
+					a.refreshButton(false)
+					ui.Button(a.t("Edit", "编辑")).OnClick(func() { a.editing = true; a.detailError = ""; bump(a.rev) })
 				}
-				a.refreshButton(false)
 			})
 			ui.Divider()
 			ui.Row().Style(line, s.Padding(0, 4)).Children(func() {
-				ui.Text(a.t("Drag to reorder · Click to pin or unpin", "拖动排序 · 点击切换固定显示")).Style(muted, flex)
+				if a.editing {
+					ui.Text(fmt.Sprintf(a.t("Pinned · %d", "已固定 · %d"), len(a.cfg.Bar))).Style(muted, flex)
+					ui.Text(a.t("Drag to reorder", "拖动整行排序")).Style(muted)
+					return
+				}
+				ui.Text(a.t("Watchlist", "自选")).Style(muted, flex)
 				if a.cfg.ShowTypeColumn {
 					ui.Text(a.t("Type", "类型")).Style(typeColumn)
 				}
@@ -65,7 +76,11 @@ func (a *app) panel() {
 					ui.Text(a.t("Add instruments in Settings", "请在设置中添加标的")).Style(muted)
 				}
 				for _, x := range a.items() {
-					a.quoteRow(x)
+					if a.editing {
+						a.editRow(x)
+					} else {
+						a.quoteRow(x)
+					}
 				}
 			})
 		})
@@ -84,10 +99,10 @@ func (a *app) panel() {
 			ui.Row().Style(line).Children(func() {
 				ui.Button(a.t("Settings", "设置")).OnClick(a.open)
 				ui.Spacer()
-				if len(warnings) > 0 && a.last != "" {
+				if a.detailError != "" {
+					ui.Text(a.detailError).Style(muted)
+				} else if len(warnings) > 0 && a.last != "" {
 					ui.Text(a.t("Some prices may be outdated", "部分价格可能已过期")).Style(muted)
-				} else {
-					ui.Text("CoinGecko").Style(muted).OnClick(func() { mygo.Shell.OpenExternal("https://www.coingecko.com") })
 				}
 				ui.Spacer()
 				ui.Button(a.t("Quit", "退出")).OnClick(mygo.App.Quit)
@@ -95,6 +110,24 @@ func (a *app) panel() {
 		})
 	})
 }
+func (a *app) editRow(x asset) {
+	pinned := slices.Contains(a.cfg.Bar, x.ID)
+	togglePin := func() {
+		a.cfg.Bar = toggle(a.cfg.Bar, x.ID)
+		a.persist()
+	}
+	ui.Row().Style(line, hover, s.Height(28), s.Padding(0, 4)).OnClick(togglePin).Drag(x.ID).OnDrop(func(id string, _ ui.Point) { a.move(id, x.ID) }).Children(func() {
+		check(pinned, "", func(on bool) {
+			if on != slices.Contains(a.cfg.Bar, x.ID) {
+				togglePin()
+			}
+		}).Style(s.Width(20))
+		ui.Text(x.label(a.zh())).Style(strong, s.Width(74))
+		ui.Text(a.detail(x)).Style(flex)
+		ui.Text("≡").Style(muted, s.Width(18), s.TextAlign(s.Center), s.FontSize(16))
+	})
+}
+
 func (a *app) quoteRow(x asset) {
 	q := a.prices[x.ID]
 	name := a.detail(x)
@@ -118,7 +151,16 @@ func (a *app) quoteRow(x asset) {
 			style = s.Of(style, s.TextColor(s.RGB(234, 74, 73)))
 		}
 	}
-	ui.Row().Style(line, hover, s.Height(28), s.Padding(0, 4)).Tooltip(tip).Drag(x.ID).OnDrop(func(id string, _ ui.Point) { a.move(id, x.ID) }).OnClick(func() { a.cfg.Bar = toggle(a.cfg.Bar, x.ID); a.persist() }).ContextMenu(func(m *ui.Menu) {
+	ui.Row().Style(line, hover, s.Height(28), s.Padding(0, 4)).Tooltip(tip).OnClick(func() {
+		link := x.detailURL()
+		if link == "" || a.openURL(link) != nil {
+			a.detailError = a.t("Could not open details", "无法打开详情页")
+			bump(a.rev)
+		} else if a.detailError != "" {
+			a.detailError = ""
+			bump(a.rev)
+		}
+	}).ContextMenu(func(m *ui.Menu) {
 		m.Item(x.Symbol + " · " + a.source(x)).Disabled(true)
 		if x.kind() == "fx" {
 			m.Item("fxapi.app · " + q.Stamp).Disabled(true)
@@ -138,8 +180,6 @@ func (a *app) quoteRow(x asset) {
 			}
 		})
 	}).Children(func() {
-		ui.Text("≡").Style(muted)
-		ui.Text(pick(slices.Contains(a.cfg.Bar, x.ID), "", "✓")).Style(strong, s.Width(13))
 		ui.Text(symbol).Style(strong, s.Width(74))
 		ui.Text(name).Style(flex)
 		if a.cfg.ShowTypeColumn {
@@ -312,7 +352,7 @@ func (a *app) preferences() {
 			ui.List(a.rows, func(x asset) string { return x.ID }, func(x asset, r ui.ListRow) {
 				ui.Dynamic(func() { a.settings.Get(); a.resultRow(x) })
 			}).RowHeight(46).Style(s.Height(0), s.Grow(1), s.Width(s.Fill))
-			ui.Text(a.t("Click a row to add or remove it. Click in the watchlist to pin it.", "点击整行加入或移除自选，在下拉菜单中点击即可切换固定显示。")).Style(muted)
+			ui.Text(a.t("Click a row to add or remove it. Use Edit in the watchlist to pin and reorder.", "点击整行加入或移除自选，在自选列表中点「编辑」可勾选固定项并排序。")).Style(muted)
 		})
 	})
 }
