@@ -29,4 +29,4 @@ Ticker 启动时及之后每 6 小时检查 GitHub 正式版，验签通过后�
 
 ## 构建
 
-使用 Go 1.27.5，运行 `go test ./...`。macOS 安装 Xcode 命令行工具后运行 `./package.sh`。构建 Windows 版可运行 `go run ./cmd/winbuild 0.10.0 amd64`，或将 `amd64` 替换为 `arm64`。产物位于 `dist/`。
+使用 Go 1.27.5，运行 `go test ./...`。macOS 安装 Xcode 命令行工具后运行 `./package.sh`。构建 Windows 版可运行 `go run ./cmd/winbuild 0.10.1 amd64`，或将 `amd64` 替换为 `arm64`。产物位于 `dist/`。

@@ -29,4 +29,4 @@ Keys rotate between requests and stay in macOS Keychain or Windows Credential Ma
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.10.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.10.1 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
