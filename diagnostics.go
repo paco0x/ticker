@@ -112,7 +112,13 @@ func (a *app) refreshStatus() string {
 	return a.last
 }
 
-func (a *app) panelRows() int { return len(a.cfg.Menu) + len(a.warnings()) }
+func (a *app) panelRows() int {
+	rows := len(a.cfg.Menu) + len(a.warnings())
+	if a.hasTrendPanel() {
+		rows += 3
+	}
+	return rows
+}
 func (a *app) warningTip() string {
 	if msg := a.warning(); msg != "" {
 		return "\n" + msg

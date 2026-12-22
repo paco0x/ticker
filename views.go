@@ -45,16 +45,19 @@ func (a *app) panel() {
 						}
 					})
 
-					ui.PrimaryButton(a.t("Done", "完成")).OnClick(func() { a.editing = false; bump(a.rev) })
+					ui.PrimaryButton(a.t("Done", "完成")).OnClick(func() { a.editing = false; a.paint() })
 				} else {
 					if !a.refreshing() {
 						ui.Text(a.refreshStatus()).Style(muted).Tooltip(a.t("Last successful quote update", "最近一次成功获取报价"))
 					}
 					a.refreshButton(false)
-					ui.Button(a.t("Edit", "编辑")).OnClick(func() { a.editing = true; a.detailError = ""; bump(a.rev) })
+					ui.Button(a.t("Edit", "编辑")).OnClick(func() { a.editing = true; a.detailError = ""; a.paint() })
 				}
 			})
 			ui.Divider()
+			if a.hasTrendPanel() {
+				a.trendPanel()
+			}
 			ui.Row().Style(line, s.Padding(0, 4)).Children(func() {
 				if a.editing {
 					ui.Text(fmt.Sprintf(a.t("Pinned · %d", "已固定 · %d"), len(a.cfg.Bar))).Style(muted, flex)
@@ -75,11 +78,12 @@ func (a *app) panel() {
 				if len(a.cfg.Menu) == 0 {
 					ui.Text(a.t("Add instruments in Settings", "请在设置中添加标的")).Style(muted)
 				}
+				trends := a.hasTrendPanel()
 				for _, x := range a.items() {
 					if a.editing {
 						a.editRow(x)
 					} else {
-						a.quoteRow(x)
+						a.quoteRow(x, trends)
 					}
 				}
 			})
@@ -128,7 +132,7 @@ func (a *app) editRow(x asset) {
 	})
 }
 
-func (a *app) quoteRow(x asset) {
+func (a *app) quoteRow(x asset, trends bool) {
 	q := a.prices[x.ID]
 	name := a.detail(x)
 	symbol := x.label(a.zh())
@@ -137,21 +141,18 @@ func (a *app) quoteRow(x asset) {
 		tip += numbers.Sprintf("  $%.0f", v)
 	}
 	style := s.Of(s.TextAlign(s.End), s.NoWrap(true))
-	delta := "—"
-	if q.Change != nil {
-		v := *q.Change
-		digits := 1
-		if x.kind() == "fx" {
-			digits = 2
-		}
-		delta = fmt.Sprintf("%+.*f%%", digits, v)
-		if v > 0 {
-			style = s.Of(style, s.TextColor(s.RGB(31, 174, 110)))
-		} else if v < 0 {
-			style = s.Of(style, s.TextColor(s.RGB(234, 74, 73)))
-		}
+	delta, c := a.changeStyle(x, q)
+	style = s.Of(style, s.TextColor(c))
+	points := a.history[x.ID]
+	row := ui.Row().Style(line, hover, s.Height(28), s.Padding(0, 4))
+	if trends {
+		row = row.Style(s.Hover(s.Background(c.Alpha(.09)))).OnHover(func(in bool) {
+			if in {
+				a.focus.Set(x.ID)
+			}
+		})
 	}
-	ui.Row().Style(line, hover, s.Height(28), s.Padding(0, 4)).Tooltip(tip).OnClick(func() {
+	row.Tooltip(tip).OnClick(func() {
 		link := x.detailURL()
 		if link == "" || a.openURL(link) != nil {
 			a.detailError = a.t("Could not open details", "无法打开详情页")
@@ -181,7 +182,14 @@ func (a *app) quoteRow(x asset) {
 		})
 	}).Children(func() {
 		ui.Text(symbol).Style(strong, s.Width(74))
-		ui.Text(name).Style(flex)
+		ui.Text(name).Style(s.Width(0), s.Grow(1), s.SingleLine(true))
+		if drawable(points) {
+			width := float32(80)
+			if x.kind() == "crypto" {
+				width = 106
+			}
+			ui.Box().Style(s.Width(width), s.Height(24)).Draw(func(p *ui.Painter, r ui.Rect) { drawTrend(p, r, points, c, false) })
+		}
 		if a.cfg.ShowTypeColumn {
 			ui.Text(a.assetType(x)).Style(typeColumn)
 		}
@@ -202,6 +210,7 @@ func (a *app) assetType(x asset) string {
 
 func (a *app) label(k string) string {
 	labels := map[string][2]string{
+		"red": {"Red up, green down", "红涨绿跌"}, "green": {"Green up, red down", "绿涨红跌"},
 		"symbol": {"A–Z", "首字母"}, "market": {"Market cap ↓", "市值 ↓"}, "volume": {"24h volume ↓", "24 小时交易量 ↓"}, "follow": {"Follow settings", "跟随设置"},
 		"all": {"All sources", "全部来源"}, "crypto": {"Crypto", "加密货币"}, "us": {"US stocks", "美股"}, "hk": {"Hong Kong", "港股"}, "cn": {"A-shares", "A 股"}, "fx": {"Forex", "外汇"},
 		"sh": {"Shanghai", "沪市"}, "sz": {"Shenzhen", "深市"}, "bj": {"Beijing", "北交所"}, "nasdaq": {"Nasdaq", "纳斯达克"}, "nyse": {"NYSE", "纽交所"},
@@ -247,6 +256,11 @@ func (a *app) preferences() {
 				}
 				a.updateRow()
 				a.platformSettings()
+				ui.Row().Style(line).Children(func() {
+					ui.Text(a.t("Watchlist", "自选列表")).Style(strong)
+					choice(pick(a.cfg.GreenUp, "red", "green"), []string{"red", "green"}, a.label, func(k string) { a.cfg.GreenUp = k == "green"; a.persist() })
+					check(a.cfg.ShowTypeColumn, a.t("Show type column", "显示类型列"), func(v bool) { a.cfg.ShowTypeColumn = v; a.persist() })
+				})
 				ap := &a.cfg.Appearance
 				ui.Row().Style(line).Children(func() {
 					ui.Text(a.barName()).Style(strong)
@@ -257,7 +271,7 @@ func (a *app) preferences() {
 						}
 					})
 					check(ap.Bold, a.t("Bold", "加粗"), func(v bool) { ap.Bold = v; a.persist() })
-					check(a.cfg.ShowTypeColumn, a.t("Show type column", "显示类型列"), func(v bool) { a.cfg.ShowTypeColumn = v; a.persist() })
+
 					ui.Spacer()
 					ui.Text(a.t("Refresh", "刷新间隔")).Style(muted)
 					ui.MenuButton(a.interval(a.cfg.Seconds), func(m *ui.Menu) {
@@ -337,7 +351,21 @@ func (a *app) preferences() {
 					check(a.selected, fmt.Sprintf(a.t("Selected (%d)", "已选 (%d)"), len(a.cfg.Menu)), func(b bool) { a.selected = b; a.filter() })
 				})
 			})
-			ui.TextInput(a.query).Placeholder(a.t("Search symbols, names, IDs or currency pairs", "搜索代码、名称、ID 或货币对")).Style(s.Width(s.Fill))
+			ui.Row().Style(line).Children(func() {
+				ui.TextInput(a.query).Placeholder(a.t("Search symbols, names, IDs or currency pairs", "搜索代码、名称、ID 或货币对")).Style(flex)
+				ui.Dynamic(func() {
+					a.settings.Get()
+					syncing := a.catalogRequest == a.keys
+					label := a.t("Sync now", "立即同步")
+					if syncing {
+						label = a.t("Syncing…", "同步中…")
+					}
+					ui.Button(label).Disabled(syncing).Tooltip(a.t("Update the CoinGecko coin list and repeat this search", "更新 CoinGecko 币种目录并重新搜索")).OnClick(func() {
+						a.message("")
+						a.syncCatalog(true)
+					})
+				})
+			})
 			ui.Row().Style(line, s.Padding(0, 8)).Children(func() {
 				ui.Text(a.t("Instrument", "标的")).Style(muted, flex)
 				ui.Text(a.t("Source", "来源")).Style(muted, s.Width(100))
@@ -398,7 +426,11 @@ func (a *app) refreshButton(syncCoins bool) {
 		ui.Button(a.refreshStatus()).Disabled(true)
 		return
 	}
-	ui.Button("↻").OnClick(func() {
+	button := ui.Button("↻")
+	if syncCoins {
+		button = button.Tooltip(a.t("Refresh quotes, listings and rankings", "刷新行情、目录及排名"))
+	}
+	button.OnClick(func() {
 		if a.refreshing() {
 			return
 		}

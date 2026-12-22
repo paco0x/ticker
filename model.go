@@ -29,6 +29,7 @@ type config struct {
 	AboveTaskbar          bool
 	DisableUpdates        bool
 	ShowTypeColumn        bool
+	GreenUp               bool
 	Menu, Bar             []string
 	Stocks                map[string]asset
 	Seconds               int

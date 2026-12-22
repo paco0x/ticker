@@ -14,9 +14,15 @@ import (
 )
 
 type app struct {
-	editing     bool
-	openURL     func(string) error
-	detailError string
+	catalogRequest  *ring
+	editing         bool
+	focus           *ui.Signal[string]
+	history         map[string][]point
+	retryChart      map[string]int64
+	chartLoads      int
+	chartPauseUntil map[string]int64
+	openURL         func(string) error
+	detailError     string
 	platformState
 	updateTimer                                 *time.Timer
 	updateStatus, loginError                    string
@@ -37,6 +43,7 @@ type app struct {
 	keys                                        *ring
 	fx                                          fxCache
 	timer, debounce                             *time.Timer
+	nextCatalogSync                             time.Time
 	generation, rankRun                         int
 	busy                                        map[string]bool
 	pending                                     bool
@@ -50,7 +57,10 @@ type app struct {
 }
 
 func newApp() *app {
-	return &app{openURL: mygo.Shell.OpenExternal, cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil)}
+	return &app{
+		chartPauseUntil: map[string]int64{}, focus: ui.NewSignal(""), history: map[string][]point{}, retryChart: map[string]int64{},
+		openURL: mygo.Shell.OpenExternal, cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil),
+	}
 }
 func (a *app) zh() bool {
 	return a.cfg.Language == "zh-Hans" || a.cfg.Language == "system" && strings.HasPrefix(a.system, "zh")
@@ -83,6 +93,7 @@ func (a *app) start() {
 		}
 	}
 	read(a.cache+"names", &a.names)
+	a.loadTrends(time.Now().Unix())
 	read(a.cache+"issuers", &a.issuers)
 	var fx exchange
 	if read(a.cache+"rates", &fx) {
@@ -122,6 +133,8 @@ func (a *app) editKeys(keys []account) {
 		return
 	}
 	a.keys = &ring{keys: keys}
+	clear(a.retryChart)
+	delete(a.chartPauseUntil, "CoinGecko")
 	a.draft.Set("")
 	a.reveal = 0
 	a.removing = 0
@@ -198,6 +211,11 @@ func (a *app) move(from, to string) {
 }
 func (a *app) selectItem(x asset) {
 	a.cfg.selectAsset(x)
+	if !slices.Contains(a.cfg.Menu, x.ID) {
+		delete(a.history, x.ID)
+		delete(a.retryChart, x.ID)
+		a.saveTrends()
+	}
 	a.persist()
 	a.filter()
 	if slices.Contains(a.cfg.Menu, x.ID) {
@@ -283,6 +301,13 @@ func fresh(path string, d time.Duration) bool {
 	f, e := os.Stat(path)
 	return e == nil && time.Since(f.ModTime()) < d
 }
+
+const coinSyncInterval = 7 * 24 * time.Hour
+
+func (r ranks) expired() bool {
+	return time.Since(time.Unix(r.Started, 0)) >= coinSyncInterval
+}
+
 func (a *app) sync(force bool) {
 	if force {
 		a.message("")
@@ -316,38 +341,64 @@ func (a *app) sync(force bool) {
 	if len(r.keys) == 0 {
 		return
 	}
-	if force || !fresh(a.cache+"coins", 24*time.Hour) {
-		go func() {
-			var xs []asset
-			e := r.get("coins/list", &xs)
-			mygo.RunOnMain(func() {
-				if r != a.keys {
-					return
-				}
-				if e != nil || len(xs) == 0 {
-					a.message("CoinGecko · " + a.reason(e))
-					return
-				}
-				a.coins = xs
-				a.paint()
-				go save(a.cache+"coins", xs)
-				a.reindex()
-				bump(a.settings)
-			})
-		}()
-	}
+	a.syncCatalog(force)
 	if mode != "market" && mode != "volume" {
 		return
 	}
-	ttl := 7 * 24 * time.Hour
-	if mode == "volume" {
-		ttl = 24 * time.Hour
-	}
-	if force || a.rank.Values == nil || time.Since(time.Unix(a.rank.Started, 0)) > ttl {
+	if force || a.rank.Values == nil || a.rank.expired() {
 		a.rank = ranks{Started: time.Now().Unix(), Values: map[string]int{}}
 	}
 	a.nextPage(run)
 }
+
+// The catalog can expire independently of rankings, including in A–Z mode.
+func (a *app) syncCatalog(force bool) {
+	if a.catalogRequest == a.keys {
+		return
+	}
+	if len(a.keys.keys) == 0 {
+		a.message(a.t("Add a CoinGecko key to sync coins.", "请先添加 CoinGecko 密钥再同步币种。"))
+		return
+	}
+	if !force {
+		if f, err := os.Stat(a.cache + "coins"); err == nil {
+			a.nextCatalogSync = f.ModTime().Add(coinSyncInterval)
+			if time.Now().Before(a.nextCatalogSync) {
+				return
+			}
+		}
+	}
+	r := a.keys
+	a.catalogRequest = r
+	bump(a.settings)
+	a.nextCatalogSync = time.Now().Add(coinSyncInterval)
+	go func() {
+		var xs []asset
+		e := r.get("coins/list", &xs)
+		mygo.RunOnMain(func() {
+			if a.catalogRequest == r {
+				a.catalogRequest = nil
+			}
+			if r != a.keys {
+				return
+			}
+			if e != nil || len(xs) == 0 {
+				a.message("CoinGecko · " + a.reason(e))
+				return
+			}
+			a.coins = xs
+			a.paint()
+			go save(a.cache+"coins", xs)
+			a.reindex()
+			if force {
+				a.message(fmt.Sprintf(a.t("Coin list synced · %d coins", "币种目录已同步 · %d 个币种"), len(xs)))
+			} else {
+				bump(a.settings)
+			}
+		})
+	}()
+}
+
 func (a *app) nextPage(run int) {
 	if run != a.rankRun || a.rank.Complete {
 		return
@@ -401,13 +452,11 @@ func (a *app) schedule() {
 		mygo.RunOnMain(func() {
 			a.refresh()
 			a.schedule()
-			if len(a.keys.keys) > 0 && a.rank.Complete {
-				ttl := 7 * 24 * time.Hour
-				if a.cfg.Order == "volume" {
-					ttl = 24 * time.Hour
-				}
-				if time.Since(time.Unix(a.rank.Started, 0)) > ttl {
+			if len(a.keys.keys) > 0 {
+				if a.rank.Complete && a.rank.expired() {
 					a.sync(false)
+				} else if !time.Now().Before(a.nextCatalogSync) {
+					a.syncCatalog(false)
 				}
 			}
 		})
@@ -415,6 +464,7 @@ func (a *app) schedule() {
 }
 func (a *app) refresh() {
 	a.refreshIssuers()
+	a.backfill(mygo.RunOnMain)
 	groups := map[string][]string{}
 	for _, x := range a.items() {
 		k := x.quoteGroup()
@@ -474,6 +524,7 @@ func (a *app) refresh() {
 					a.recordResult(k, ids, m, err, now.Format("15:04:05"))
 					if len(m) > 0 {
 						maps.Copy(a.prices, m)
+						a.recordTrends(m, now.Unix())
 						a.last = now.Format("15:04:05")
 					}
 				}

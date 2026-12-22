@@ -17,12 +17,16 @@ Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-sh
 2. Search by name or symbol and click a row to add it. Click a watchlist row to open CoinGecko for crypto, TradingView for stocks and forex, or Eastmoney for Beijing stocks. Right-click for details or removal. In **Edit**, click a row to pin or unpin it and drag anywhere on the row to reorder. You can also sort by symbol or USD market cap. Enable **Show type column** in Settings to see each instrument’s market or asset type.
 3. On Windows, choose one or two columns next to the tray. If space is tight, move prices outside the taskbar or show just the tray icon.
 
+Hover over a row to see the latest trading session for stocks or the last 24 hours for crypto and forex. Ticker hides charts with too few samples or no price changes. In **Settings → Watchlist**, switch from red for gains and green for losses to the reverse.
+
+The coin list and rankings sync weekly. If a new coin is missing, click **Sync now** beside the search field to refresh just the coin list and repeat your search.
+
 Ticker checks GitHub for signed updates at launch and every six hours. It installs them and restarts automatically unless disabled in Settings.
 
 ## Privacy
 
-Keys rotate between requests and stay in macOS Keychain or Windows Credential Manager. Crypto, Forex and Selected searches stay local. Stock searches and watched stock codes go to Tencent Finance. Nasdaq Trader supplies US names, Yahoo Finance receives watched Hong Kong symbols for English names, and Frankfurter supplies conversion rates. [fxapi.app](https://fxapi.app/) receives watched currency pairs for previous-day comparisons. Quotes may be delayed.
+Keys rotate between requests and stay in macOS Keychain or Windows Credential Manager. Crypto, Forex and Selected searches stay local. Stock searches and watched stock codes go to Tencent Finance. Nasdaq Trader supplies US names, and Frankfurter supplies conversion rates. Yahoo Finance receives watched Hong Kong symbols for English names and US symbols and currency pairs for intraday charts. Tencent Finance supplies mainland and Hong Kong charts. CoinGecko supplies crypto charts. [fxapi.app](https://fxapi.app/) receives watched currency pairs for previous-day comparisons. Quotes may be delayed.
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.9.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.10.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

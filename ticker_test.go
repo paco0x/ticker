@@ -300,3 +300,20 @@ func TestPanelAssetTypes(t *testing.T) {
 		u.Close()
 	}
 }
+
+func TestSyncNowButton(t *testing.T) {
+	a := sample()
+	a.cfg.Language = "zh-Hans"
+	a.query.Set("new-coin")
+	u := ui.NewTester(a.preferences, 680, 520)
+	defer u.Close()
+	if err := u.Click("立即同步"); err != nil || !u.HasText("请先添加 CoinGecko 密钥再同步币种。") {
+		t.Fatal(err, u.Texts())
+	}
+	a.catalogRequest = a.keys
+	bump(a.settings)
+	u.Frame()
+	if !u.HasText("同步中…") || a.query.Peek() != "new-coin" || a.rankRun != 0 {
+		t.Fatal(u.Texts())
+	}
+}

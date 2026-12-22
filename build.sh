@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version=${VERSION:-0.9.0}
+version=${VERSION:-0.10.0}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
 mkdir -p dist .build
 work=$(mktemp -d "$PWD/.build/ticker.XXXXXXXX")

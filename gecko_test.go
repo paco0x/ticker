@@ -3,8 +3,10 @@ package main
 import (
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -60,5 +62,56 @@ func TestDisplay(t *testing.T) {
 		if len(rows) == 0 || rows[0].ID != "fx:USD/CNY" {
 			t.Fatal(q)
 		}
+	}
+}
+
+func TestDailyHistory(t *testing.T) {
+	prior := client.Transport
+	defer func() { client.Transport = prior }()
+	client.Transport = transport(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path != "/api/v3/coins/bitcoin/market_chart" || req.URL.Query().Get("days") != "1" || req.URL.Query().Get("vs_currency") != "usd" || req.Header.Get("x-cg-demo-api-key") != "test" {
+			t.Fatal(req.URL)
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"prices":[[1710000000123,62423.1],[1710000300123,62380]]}`))}, nil
+	})
+	r := &ring{keys: []account{{"Demo", "test"}}}
+	pts, err := r.dailyHistory("bitcoin")
+	if err != nil || len(pts) != 2 || pts[0] != (point{1710000000, 62423.1}) || pts[1].Time != 1710000300 {
+		t.Fatal(pts, err)
+	}
+}
+
+func TestWeeklyCoinSync(t *testing.T) {
+	a := newApp()
+	a.cache = t.TempDir() + "/"
+	a.keys.keys = []account{{"Demo", "test"}}
+	a.busy["names"] = true
+	now := time.Now().Truncate(time.Second)
+	since := now.Add(-6 * 24 * time.Hour)
+	if err := save(a.cache+"coins", defaults); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(a.cache+"coins", since, since); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"volume", "market", "symbol"} {
+		a.cfg.Order = mode
+		if mode != "symbol" {
+			rank := ranks{Started: since.Unix(), Values: map[string]int{"bitcoin": 1}, Complete: true}
+			if err := save(a.cache+mode, rank); err != nil {
+				t.Fatal(err)
+			}
+		}
+		a.sync(false)
+		if mode != "symbol" && (!a.rank.Complete || a.rank.expired()) {
+			t.Fatal(mode, a.rank)
+		}
+		if !a.nextCatalogSync.Equal(now.Add(24 * time.Hour)) {
+			t.Fatal(mode, a.nextCatalogSync)
+		}
+	}
+	old := ranks{Started: now.Add(-7 * 24 * time.Hour).Unix()}
+	if !old.expired() {
+		t.Fatal("ranking still fresh after seven days")
 	}
 }
