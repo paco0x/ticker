@@ -4,7 +4,7 @@
 
 在 macOS 菜单栏或 Windows 任务栏查看加密货币、外汇、美股、港股和 A 股行情。
 
-![Ticker 自选列表和两种价格显示方式，使用比特币和以太坊示例行情](Assets/watchlist-zh-Hans.png)
+![Ticker 下拉菜单中的比特币 24 小时走势图和加密货币、股票迷你曲线，使用示例行情](Assets/watchlist-zh-Hans.png)
 
 ## 安装
 

@@ -4,7 +4,7 @@ English · [简体中文](README_CN.md) · [Download](https://github.com/paco0x/
 
 Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-shares from the macOS menu bar or Windows taskbar.
 
-![Ticker watchlist and price displays with sample Bitcoin and Ethereum quotes](Assets/watchlist-en.png)
+![Ticker showing a 24-hour Bitcoin chart and sample price trends for BTC, ETH, SOL and NVDA](Assets/watchlist-en.png)
 
 ## Install
 

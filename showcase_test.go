@@ -5,9 +5,46 @@ import (
 	"github.com/egoist/mygo/ui"
 	"image/png"
 	"math"
+	"math/rand/v2"
 	"os"
 	"testing"
 )
+
+// Use fixed percentage moves and a seeded bridge between samples, so both
+// locales show the same five-minute paths and matching final quotes.
+func showcasePrices(a *app) {
+	a.cfg.Mode = "manual"
+	a.cfg.Menu = nil
+	rng := rand.New(rand.NewPCG(42, 17))
+	for _, row := range []struct {
+		x     asset
+		price float64
+		moves []float64
+	}{
+		{defaults[0], 67582, []float64{0, -.4, .1, .4, .1, -.2, -.9, -.6, .1, .4, .2, .8, .9, .6, 1.3, 2.1, 1.8, 1.9, 1.5, 1.6, 2.2, 2.6, 2.3, 2.5, 2.8}},
+		{defaults[1], 3521, []float64{0, .5, .4, .8, .1, -.5, -.3, -.9, -.7, -.1, -.4, -.8, -1.6, -1.2, -1.4}},
+		{asset{ID: "solana", Symbol: "sol", Name: "Solana"}, 152.36, []float64{0, .5, .3, 1.7, 1.3, 1.6, .6, 1.2, 2.8, 3, 2.7, 3.2}},
+		{asset{ID: "stock:usNVDA", Symbol: "NVDA", Name: "NVIDIA", Exchange: "nasdaq"}, 141.44, []float64{0, -1, -1.3, -.8, -1.4, -1.1, -.4, -.6, -.3, -.7}},
+	} {
+		id := row.x.ID
+		a.index[id] = row.x
+		a.cfg.Menu = append(a.cfg.Menu, id)
+		delta := row.moves[len(row.moves)-1]
+		a.prices[id] = quote{Value: row.price, Change: &delta}
+		steps := 288
+		if row.x.Exchange != "" {
+			steps = 78
+		}
+		for i := 0; i <= steps; i++ {
+			pos := float64(i*(len(row.moves)-1)) / float64(steps)
+			j := min(int(pos), len(row.moves)-2)
+			f := pos - float64(j)
+			move := row.moves[j]*(1-f) + row.moves[j+1]*f
+			move += math.Sin(f*math.Pi) * rng.NormFloat64() * .045 * math.Abs(delta)
+			a.history[id] = append(a.history[id], point{int64(i * 300), row.price * (100 + move) / (100 + delta)})
+		}
+	}
+}
 
 // Render both README examples from the app views and synthetic quotes.
 // No settings, user files, Keychain or network access.
@@ -25,9 +62,12 @@ func TestShowcase(t *testing.T) {
 	}
 	for _, lang := range []string{"en", "zh-Hans"} {
 		a := sample()
+		a.keys.keys = []account{{"Demo", "sample"}}
+		showcasePrices(a)
+		height := float32(132 + a.panelRows()*28)
+		canvasHeight := height + 80
 		a.cfg.Language = lang
 		a.cfg.Bar = []string{"bitcoin", "ethereum"}
-		a.keys.keys = []account{{"Demo", "sample"}}
 		a.last = "09:41"
 		a.cfg.Appearance.Size = 13
 		a.cfg.Appearance.Style = "ticker"
@@ -40,7 +80,7 @@ func TestShowcase(t *testing.T) {
 					for i := 0; i <= 240; i++ {
 						x, y := float64(i)/240, float64(j)/90
 						u := float32(x) * r.W
-						v := float32(310-120*x+62*math.Sin(6*x+2*y)+110*y-130*x*x) * r.H / 320
+						v := float32(310-120*x+62*math.Sin(6*x+2*y)+110*y-130*x*x) * r.H / 436
 						if i == 0 {
 							path.MoveTo(u, v)
 						} else {
@@ -52,21 +92,25 @@ func TestShowcase(t *testing.T) {
 			}).Children(func() {
 				place := func(x, y float32) s.Attr { return s.Of(s.Position(s.Absolute), s.Left(x), s.Top(y)) }
 				shadow := s.Shadow(s.BoxShadow{Y: 14, Blur: 30, Color: s.RGBA(10, 8, 40, 0.34)})
-				ui.Row().Style(place(36, 34), s.Align(s.Center), s.Gap(10)).Children(func() {
+				ui.Row().Style(place(36, 56), s.Align(s.Center), s.Gap(10)).Children(func() {
 					ui.Image(icon).Style(s.Width(66), s.Height(66))
 					ui.Text("Ticker").Style(strong, s.FontSize(38), s.TextColor(s.Hex("#ffffff")))
 				})
-				ui.Text(a.t("macOS menu bar", "macOS 菜单栏")).Style(place(48, 125), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
-				ui.Box().Style(place(48, 150), s.Padding(6, 13), s.Radius(9), s.Background(s.RGBA(255, 255, 255, 0.17))).Children(func() {
+				ui.Text(a.t("macOS menu bar", "macOS 菜单栏")).Style(place(48, 153), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
+				ui.Box().Style(place(48, 178), s.Padding(6, 13), s.Radius(9), s.Background(s.RGBA(255, 255, 255, 0.17))).Children(func() {
 					ui.Text(a.title()).Style(strong, s.FontSize(15), s.TextColor(s.Hex("#ffffff")))
 				})
-				ui.Text(a.t("Windows taskbar", "Windows 任务栏")).Style(place(48, 205), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
-				ui.Box().Style(place(48, 230), s.Width(float32(g.width)), s.Height(float32(g.height)), s.Radius(6), shadow).Children(func() { a.drawGrid(g, func() {}) })
-				ui.Box().Style(place(330, 66), s.Width(panelWidth), s.Height(188), s.Radius(14), s.Background(s.Hex("#ffffff")), shadow).Children(a.panel)
+				ui.Text(a.t("Windows taskbar", "Windows 任务栏")).Style(place(48, 239), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
+				ui.Box().Style(place(48, 264), s.Width(float32(g.width)), s.Height(float32(g.height)), s.Radius(6), shadow).Children(func() { a.drawGrid(g, func() {}) })
+				ui.Box().Style(place(330, 40), s.Width(panelWidth), s.Height(height), s.Radius(14), s.Background(s.Hex("#ffffff")), shadow).Children(a.panel)
 			})
 		}
-		u := ui.NewTester(view, 370+panelWidth, 320)
+		u := ui.NewTester(view, 370+panelWidth, canvasHeight)
 		u.SetScale(2)
+		u.Frame()
+		if err := u.Hover("Bitcoin"); err != nil {
+			t.Fatal(err)
+		}
 		u.Frame()
 		f, e := os.Create("Assets/watchlist-" + lang + ".png")
 		if e != nil {
