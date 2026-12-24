@@ -41,6 +41,7 @@ jobs:
           echo "::add-mask::$keypass"
           printf '%s' "${CERTIFICATE:?}" | base64 -D > "$file"
           security create-keychain -p "$keypass" "$keychain"
+          security list-keychains -d user -s "$keychain"
           security unlock-keychain -p "$keypass" "$keychain"
           security import "$file" -k "$keychain" -P "${PASSWORD:?}" -f pkcs12 -T /usr/bin/codesign -x
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keypass" "$keychain" >/dev/null

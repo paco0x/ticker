@@ -2,6 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Self-signed identities are omitted by find-identity -v.
+ticker_identity=67D7AB125745DBAAD509849D9FE51192D3945D50
+if [[ -n ${TICKER_SIGN_KEYCHAIN:-} ]]; then
+    security find-identity -p codesigning "$TICKER_SIGN_KEYCHAIN" | grep -F "$ticker_identity"
+fi
 version=${VERSION:-0.10.1}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
 mkdir -p dist .build
@@ -45,10 +50,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-# Pin the public leaf fingerprint. Self-signed identities are omitted by find-identity -v.
-ticker_identity=67D7AB125745DBAAD509849D9FE51192D3945D50
 if [[ -n ${TICKER_SIGN_KEYCHAIN:-} ]]; then
-    codesign --force --timestamp=none --keychain "$TICKER_SIGN_KEYCHAIN" --sign "$ticker_identity" "$app"
+    codesign --force --timestamp=none --sign "$ticker_identity" "$app"
 elif [[ -n ${SIGN_IDENTITY:-} ]]; then
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
 elif [[ -z ${CI:-} ]] && security find-identity -p codesigning | grep -F "$ticker_identity" >/dev/null; then
