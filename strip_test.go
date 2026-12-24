@@ -40,9 +40,9 @@ func TestTaskbarGeometry(t *testing.T) {
 		}
 	}
 	area.X = -1920
-	for _, width := range []int{panelWidth, 610, area.Width + 1} {
+	for _, width := range []int{panelWidth, 540, area.Width + 1} {
 		for _, y := range []int{0, 1040} {
-			p := flyoutRect(mygo.Rectangle{X: -55, Y: y, Width: 20, Height: 20}, area, 18, width)
+			p := flyoutRect(mygo.Rectangle{X: -55, Y: y, Width: 20, Height: 20}, area, 900, width)
 			if p.Width != min(width, area.Width) || p.X < area.X || p.X+p.Width > 0 || p.Y < 0 || p.Y+p.Height > area.Height {
 				t.Fatal(p)
 			}

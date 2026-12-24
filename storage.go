@@ -157,7 +157,7 @@ func storeKeys(keys []account) error {
 }
 
 func loadPreferences(path string, previous func() (config, error)) (config, bool) {
-	var c config
+	c := config{PanelTransparency: defaultPanelTransparency}
 	if read(path, &c) {
 		return c, false
 	}

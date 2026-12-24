@@ -103,10 +103,10 @@ func TestPanel(t *testing.T) {
 	var opened []string
 	a.openURL = func(link string) error { opened = append(opened, link); return nil }
 	a.keys.keys = []account{{"Demo", "test-only-key"}}
-	u := ui.NewTester(a.panel, panelWidth, 188)
+	u := ui.NewTester(a.panel, panelWidth, float32(a.panelHeight()))
 	defer u.Close()
 	shot(u, "panel")
-	if a.panelWidth() != 474 || u.HasText("Type") || u.HasText("Crypto") {
+	if a.panelWidth() != 420 || u.HasText("Type") || u.HasText("Crypto") {
 		t.Fatal(u.Texts())
 	}
 	if err := u.Click("Ethereum"); err != nil || !slices.Equal(opened, []string{"https://www.coingecko.com/en/coins/ethereum"}) || slices.Contains(a.cfg.Bar, "ethereum") {
@@ -137,7 +137,7 @@ func TestPanel(t *testing.T) {
 	}
 	for _, x := range []float32{box.X + 6, 24, 54, 300, grip.X + 6} {
 		first, second := a.cfg.Menu[0], a.cfg.Menu[1]
-		u.Drag(ui.Point{X: x, Y: box.Y + 6}, ui.Point{X: x, Y: box.Y + 34})
+		u.Drag(ui.Point{X: x, Y: box.Y + 6}, ui.Point{X: x, Y: box.Y + panelRowHeight + 6})
 		if !slices.Equal(a.cfg.Menu, []string{second, first}) || !slices.Equal(a.cfg.Bar, []string{"bitcoin", "ethereum"}) {
 			t.Fatalf("drag at x=%v: menu=%v pinned=%v", x, a.cfg.Menu, a.cfg.Bar)
 		}
@@ -173,16 +173,22 @@ func TestSettings(t *testing.T) {
 	if a.debounce != nil {
 		a.debounce.Stop()
 	}
+	for _, tab := range []string{"General", "API keys", "Appearance"} {
+		if err := u.Click(tab); err != nil {
+			t.Fatal(err)
+		}
+		shot(u, tab)
+	}
 	if err := u.Click("Bold"); err != nil || !a.cfg.Appearance.Bold {
 		t.Fatal(err, a.cfg)
 	}
-	if err := u.Click("Show type column"); err != nil || a.panelWidth() != 610 {
+	if err := u.Click("Show type column"); err != nil || a.panelWidth() != 540 {
 		t.Fatal(err, a.cfg)
 	}
 	a.cfg.Language = "zh-Hans"
 	a.lang.Set("zh-Hans")
 	u.Frame()
-	if err := u.Click("显示类型列"); err != nil || a.panelWidth() != 474 {
+	if err := u.Click("显示类型列"); err != nil || a.panelWidth() != 420 {
 		t.Fatal(err, a.cfg)
 	}
 	if !u.HasText("加粗") {
@@ -280,10 +286,10 @@ func TestPanelAssetTypes(t *testing.T) {
 		a.cfg.selectAsset(x)
 		a.prices[x.ID] = quote{Value: 44.46, Change: ptr(0.4)}
 	}
-	for lang, labels := range map[string][]string{"en": {"Type", "Crypto", "US Stock", "Hong Kong Stock", "A-shares", "Forex"}, "zh-Hans": {"类型", "加密货币", "美股", "港股", "A 股", "外汇"}} {
+	for lang, labels := range map[string][]string{"en": {"Crypto", "US Stock", "Hong Kong Stock", "A-shares", "Forex"}, "zh-Hans": {"加密货币", "美股", "港股", "A 股", "外汇"}} {
 		a.cfg.Language = lang
 		a.cfg.ShowTypeColumn = true
-		u := ui.NewTester(a.panel, float32(a.panelWidth()), 272)
+		u := ui.NewTester(a.panel, float32(a.panelWidth()), float32(a.panelHeight()))
 		for _, label := range labels {
 			if !u.HasText(label) {
 				t.Errorf("missing %s in %v", label, u.Texts())
@@ -315,5 +321,118 @@ func TestSyncNowButton(t *testing.T) {
 	u.Frame()
 	if !u.HasText("同步中…") || a.query.Peek() != "new-coin" || a.rankRun != 0 {
 		t.Fatal(u.Texts())
+	}
+}
+
+func TestQuoteTooltip(t *testing.T) {
+	a := sample()
+	for _, tc := range []struct {
+		x    asset
+		name string
+		q    quote
+		want string
+	}{
+		{asset{Symbol: "bnb"}, "BNB", quote{Cap: 59991904831}, "BNB  $59,991,904,831"},
+		{asset{Symbol: "apxusd"}, "apxUSD", quote{}, "APXUSD"},
+		{asset{Symbol: "btc"}, "Bitcoin", quote{Stamp: "14:55"}, "BTC  14:55"},
+		{asset{ID: "fx:usdcny", Symbol: "USD/CNY"}, "US Dollar / Yuan", quote{}, "USD/CNY  US Dollar / Yuan"},
+		{asset{Exchange: "hk", Symbol: "01810"}, "Xiaomi Corporation", quote{}, "01810  Xiaomi Corporation"},
+	} {
+		if got := a.quoteTooltip(tc.x, tc.name, tc.q); got != tc.want {
+			t.Errorf("got %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestTranslucentPanel(t *testing.T) {
+	a := sample()
+	a.dir = t.TempDir() + "/settings.json"
+	prefs := ui.NewTester(a.preferences, 680, 520)
+	defer prefs.Close()
+	panel := ui.NewTester(a.panel, panelWidth, 324)
+	defer panel.Close()
+	checkBackground := func(translucent bool) {
+		t.Helper()
+		panel.Frame()
+		_, _, _, alpha := panel.Image().At(10, 10).RGBA()
+		if (translucent && (alpha == 0 || alpha == 65535)) || (!translucent && alpha != 65535) {
+			t.Fatalf("translucent=%t, alpha=%d", translucent, alpha)
+		}
+	}
+	checkBackground(false)
+	if err := prefs.Click("Appearance"); err != nil {
+		t.Fatal(err)
+	}
+	if err := prefs.Click("Translucent background"); err != nil {
+		t.Fatal(err)
+	}
+	var saved config
+	if !read(a.dir, &saved) || !saved.TranslucentPanel {
+		t.Fatal("translucency was not saved")
+	}
+	checkBackground(false)
+	panel.SetVibrancy(true)
+	checkBackground(true)
+	r, ok := prefs.Find("Panel transparency")
+	if !ok || !prefs.HasText("30%") {
+		t.Fatal(prefs.Texts())
+	}
+	y := r.Y + r.H/2
+	prefs.Drag(ui.Point{X: r.X + 12, Y: y}, ui.Point{X: r.X + r.W*.7, Y: y})
+	if !read(a.dir, &saved) || saved.PanelTransparency < 65 || saved.PanelTransparency > 75 || saved.PanelTransparency != a.cfg.PanelTransparency {
+		t.Fatal("drag", r, saved.PanelTransparency, a.cfg.PanelTransparency)
+	}
+	panel.Frame()
+	if _, _, _, alpha := panel.Image().At(10, 10).RGBA(); alpha > 24000 || alpha < 15000 {
+		t.Fatal("background alpha", alpha)
+	}
+	prefs.Key(0, ui.KeyHome)
+	checkBackground(false)
+	if !read(a.dir, &saved) || saved.PanelTransparency != 0 {
+		t.Fatal("keyboard", saved.PanelTransparency)
+	}
+	prefs.Key(0, ui.KeyRight)
+	checkBackground(true)
+	panel.SetDark(true)
+	checkBackground(true)
+	panel.SetPreferences(ui.Preferences{ReduceTransparency: true})
+	checkBackground(false)
+	panel.SetPreferences(ui.Preferences{HighContrast: true})
+	checkBackground(false)
+	panel.SetPreferences(ui.Preferences{})
+	checkBackground(true)
+	a.cfg.Language = "zh-Hans"
+	a.lang.Set(a.cfg.Language)
+	prefs.Frame()
+	prefs.ClickAt(ui.Point{X: r.X + 10 + (r.W-20)*.3, Y: y})
+	prefs.Frame()
+	shot(prefs, "transparency")
+	if err := prefs.Click("半透明背景"); err != nil {
+		t.Fatal(err)
+	}
+	checkBackground(false)
+}
+
+func TestQuickFontItems(t *testing.T) {
+	a := sample()
+	a.dir = t.TempDir() + "/settings.json"
+	items := a.quickItems()
+	for _, it := range items {
+		if it.Label == "Appearance…" {
+			t.Fatal("redundant appearance shortcut")
+		}
+	}
+	bold, size := items[2], items[3]
+	if bold.Label != "Bold" || bold.Checked || len(size.Submenu) != 5 || !size.Submenu[1].Checked {
+		t.Fatal("font defaults")
+	}
+	bold.Checked = true
+	bold.Click(bold, nil)
+	large := size.Submenu[4]
+	large.Click(large, nil)
+	items = a.quickItems()
+	var saved config
+	if !items[2].Checked || !items[3].Submenu[4].Checked || !read(a.dir, &saved) || saved.Appearance.Size != 14 || !saved.Appearance.Bold {
+		t.Fatal(saved.Appearance)
 	}
 }

@@ -34,7 +34,7 @@ func TestHongKongRows(t *testing.T) {
 			t.Fatal("code lookup lost")
 		}
 	}
-	u := ui.NewTester(a.panel, panelWidth, 244)
+	u := ui.NewTester(a.panel, panelWidth, float32(a.panelHeight()))
 	defer u.Close()
 	if !u.HasText("Xiaomi Corporation") || !u.HasText("Li Auto Inc.") {
 		t.Fatal(u.Texts())

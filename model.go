@@ -29,6 +29,8 @@ type config struct {
 	AboveTaskbar          bool
 	DisableUpdates        bool
 	ShowTypeColumn        bool
+	TranslucentPanel      bool
+	PanelTransparency     int
 	GreenUp               bool
 	Menu, Bar             []string
 	Stocks                map[string]asset
@@ -40,8 +42,10 @@ type config struct {
 var intervals = []int{30, 60, 120, 300, 600, 900, 1800, 3600}
 var defaults = []asset{{ID: "bitcoin", Symbol: "btc", Name: "Bitcoin"}, {ID: "ethereum", Symbol: "eth", Name: "Ethereum"}}
 
+const defaultPanelTransparency = 30
+
 func initial() config {
-	return config{Menu: []string{"bitcoin", "ethereum"}, Bar: []string{"bitcoin"}, Stocks: map[string]asset{}, Seconds: 300, Order: "market", Mode: "follow", Language: "system", Appearance: appearance{"short", 11, false}}
+	return config{PanelTransparency: defaultPanelTransparency, Menu: []string{"bitcoin", "ethereum"}, Bar: []string{"bitcoin"}, Stocks: map[string]asset{}, Seconds: 300, Order: "market", Mode: "follow", Language: "system", Appearance: appearance{"short", 11, false}}
 }
 func (c *config) normalize() {
 	if c.Stocks == nil {
@@ -50,6 +54,7 @@ func (c *config) normalize() {
 	if !slices.Contains(intervals, c.Seconds) {
 		c.Seconds = 300
 	}
+	c.PanelTransparency = max(0, min(100, c.PanelTransparency))
 	c.Appearance.Size = max(10, min(14, c.Appearance.Size))
 	seen := map[string]bool{}
 	c.Menu = slices.DeleteFunc(c.Menu, func(id string) bool {

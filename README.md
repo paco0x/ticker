@@ -8,16 +8,18 @@ Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-sh
 
 ## Install
 
-- **macOS 15+** · Open the universal DMG and drag Ticker to Applications. Supports Apple Silicon and Intel. The app has not been notarized by Apple. If blocked, verify the source and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **macOS 15+** · Open the universal DMG and drag Ticker to Applications. Supports Apple Silicon and Intel. The app is self-signed and has not been notarized by Apple. If blocked, verify the source and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
 - **Windows 10/11** · Run the `amd64-setup.exe` installer for Intel or AMD, or `arm64-setup.exe` for Windows on Arm. You can also extract the matching ZIP to a writable folder and run `Ticker.exe`.
 
 ## Get started
 
-1. Right-click the menu bar or tray icon and choose **Settings**. Stocks and forex work without a key. For crypto, add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api).
-2. Search by name or symbol and click a row to add it. Click a watchlist row to open CoinGecko for crypto, TradingView for stocks and forex, or Eastmoney for Beijing stocks. Right-click for details or removal. In **Edit**, click a row to pin or unpin it and drag anywhere on the row to reorder. You can also sort by symbol or USD market cap. Enable **Show type column** in Settings to see each instrument’s market or asset type.
+1. Right-click the menu bar or tray icon and choose **Settings**. Stocks and forex work without a key. For crypto, open **API keys** and add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api).
+2. Search by name or symbol and click a row to add it. Click a watchlist row to open CoinGecko for crypto, TradingView for stocks and forex, or Eastmoney for Beijing stocks. Right-click for details or removal. In **Edit**, click a row to pin or unpin it and drag anywhere on the row to reorder. You can also sort by symbol or USD market cap. Enable **Show type column** in **Settings → Appearance** to see each instrument’s market or asset type.
 3. On Windows, choose one or two columns next to the tray. If space is tight, move prices outside the taskbar or show just the tray icon.
 
-Hover over a row to see the latest trading session for stocks or the last 24 hours for crypto and forex. Ticker hides charts with too few samples or no price changes. In **Settings → Watchlist**, switch from red for gains and green for losses to the reverse.
+Hover over a row to see the latest trading session for stocks or the last 24 hours for crypto and forex. Ticker hides charts with too few samples or no price changes.
+
+In **Settings → Appearance**, change the gain and loss colors or enable a translucent background and drag the slider to preview it. Right-click the menu bar or tray icon to change the font size or toggle bold. Set the refresh interval in **General**.
 
 The coin list and rankings sync weekly. If a new coin is missing, click **Sync now** beside the search field to refresh just the coin list and repeat your search.
 
@@ -29,4 +31,4 @@ Keys rotate between requests and stay in macOS Keychain or Windows Credential Ma
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.10.1 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.11.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

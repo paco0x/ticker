@@ -18,11 +18,16 @@ func TestMain(m *testing.M) {
 	mygo.App.WhenReady(func() {
 		a := sample()
 		a.keys.keys = []account{{"Demo", "test-only-key"}}
+		showcasePrices(a)
+		a.cfg.TranslucentPanel = true
 		a.mount()
 		go func() {
 			time.Sleep(500 * time.Millisecond)
-			for i := 0; i < 4; i++ {
+			for i := 0; i < 6; i++ {
 				mygo.RunOnMain(func() {
+					if i == 2 || i == 4 {
+						a.setTranslucentPanel(i == 4)
+					}
 					b := statusFont(a.cfg.Appearance)
 					if b == 0 {
 						panic("status button missing")
@@ -31,6 +36,12 @@ func TestMain(m *testing.M) {
 				})
 				time.Sleep(250 * time.Millisecond)
 				mygo.RunOnMain(func() {
+					if i%2 == 0 {
+						view := objc.ID(a.win.NativeHandle()).Send(objc.RegisterName("contentView"))
+						if hasPanelMaterial(view) != a.cfg.TranslucentPanel {
+							panic("unexpected panel material")
+						}
+					}
 					d := a.panelDisplay
 					fmt.Println("click", i+1, a.win.IsVisible(), a.win.Bounds())
 					if a.win.Bounds().Y > d.WorkArea.Y+12 {
@@ -41,12 +52,22 @@ func TestMain(m *testing.M) {
 					}
 				})
 			}
-			mygo.RunOnMain(a.open)
+			mygo.RunOnMain(func() { a.preferenceTab.Set(appearanceTab); a.open() })
 			time.Sleep(650 * time.Millisecond)
 			mygo.RunOnMain(func() {
 				if !a.prefs.IsVisible() {
 					panic("settings")
 				}
+				if !a.previewPanel() {
+					panic("preview failed")
+				}
+			})
+			time.Sleep(350 * time.Millisecond)
+			mygo.RunOnMain(func() {
+				if !a.win.IsVisible() || !a.prefs.IsVisible() {
+					panic("missing preview")
+				}
+				a.win.Hide()
 				a.prefs.Hide()
 				mygo.App.Quit()
 			})
@@ -68,8 +89,27 @@ func TestMenuEdges(t *testing.T) {
 	if inBar(mygo.Point{X: -10, Y: 16}, r, d) || inBar(mygo.Point{X: -60, Y: 36}, r, d) {
 		t.Fatal()
 	}
-	b := panelRect(r, d.WorkArea, 100, panelWidth)
-	if b.X+b.Width > 0 || b.Height != 132+16*28 {
+	b := panelRect(r, d.WorkArea, 1200, panelWidth)
+	if b.X+b.Width > 0 || b.Height != 810 {
 		t.Fatal(b)
 	}
+}
+
+func hasPanelMaterial(view objc.ID) bool {
+	sel := objc.RegisterName
+	for _, name := range []string{"NSGlassEffectView", "NSVisualEffectView"} {
+		if cls := objc.GetClass(name); cls != 0 && view.Send(sel("isKindOfClass:"), cls) != 0 {
+			if name == "NSGlassEffectView" && view.Send(sel("style")) != 1 {
+				panic("expected clear glass")
+			}
+			return true
+		}
+	}
+	children := view.Send(sel("subviews"))
+	for i, n := uintptr(0), uintptr(children.Send(sel("count"))); i < n; i++ {
+		if hasPanelMaterial(children.Send(sel("objectAtIndex:"), i)) {
+			return true
+		}
+	}
+	return false
 }

@@ -81,19 +81,23 @@ func (a *app) trendPanel() {
 		} else if q.Value <= 0 && drawable(pts) {
 			period = a.t("Cached", "缓存走势")
 		}
-		ui.Row().Style(line, s.Height(78), s.Padding(0, 4)).Children(func() {
-			ui.Column().Style(s.Width(154), s.Gap(3)).Children(func() {
+		ui.Row().Style(line, s.Height(80), s.Padding(0, 5)).Children(func() {
+			ui.Column().Style(s.Width(140), s.Gap(3)).Children(func() {
 				ui.Text(x.label(a.zh()) + " · " + period).Style(muted)
-				ui.Text(x.price(q.Value, false)).Style(strong, s.FontSize(20))
+				ui.Text(x.price(q.Value, false)).Style(strong, s.FontSize(22))
 				basis := a.t("24h change", "24 小时涨跌幅")
 				if x.kind() == "fx" {
 					basis = a.t("Change vs. previous day (UTC)", "对比前一日参考价（UTC）")
 				} else if x.Exchange != "" {
 					basis = a.t("Change vs. previous close", "对比前收盘价")
 				}
-				ui.Text(delta).Style(strong, s.TextColor(c)).Tooltip(basis)
+				ui.Text(delta).Style(panelLabel, s.TextColor(c)).Tooltip(basis)
 			})
-			ui.Box().Style(s.Grow(1), s.Height(72)).Draw(func(p *ui.Painter, r ui.Rect) { drawTrend(p, r, pts, c, true) })
+			if !drawable(pts) {
+				ui.Text(a.detail(x)).Style(muted, flex, s.TextAlign(s.End))
+				return
+			}
+			ui.Box().Style(s.Grow(1), s.Height(71), s.Margin(0, 6, 0, 0)).Draw(func(p *ui.Painter, r ui.Rect) { drawTrend(p, r, pts, c, true) })
 		})
 	})
 }
@@ -122,16 +126,12 @@ func drawTrend(p *ui.Painter, r ui.Rect, pts []point, c s.Color, large bool) {
 			line.LineTo(x, y)
 		}
 	}
-	opacity := float32(.55)
-	if large || p.Hovered() {
-		opacity = 1
-	}
+	width, radius := float32(1.25), float32(2)
 	if large {
-		p.StrokePath(&line, 1.55, c)
-		p.Fill(ui.Rect{X: x - 3, Y: y - 3, W: 6, H: 6}, c, 3)
-	} else {
-		p.StrokePathGradient(&line, 1.25, ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{At: 0, Color: c.Alpha(0)}, {At: .32, Color: c.Alpha(opacity)}, {At: .88, Color: c.Alpha(opacity)}, {At: 1, Color: c.Alpha(0)}}})
+		width, radius = 1.55, 3
 	}
+	p.StrokePath(&line, width, c)
+	p.Fill(ui.Rect{X: x - radius, Y: y - radius, W: radius * 2, H: radius * 2}, c, radius)
 	line.LineTo(x, r.Y+r.H).LineTo(r.X+3, r.Y+r.H).Close()
-	p.FillPathGradient(&line, ui.LinearGradient{Angle: 180, From: c.Alpha(.28 * opacity), To: c.Alpha(0)})
+	p.FillPathGradient(&line, ui.LinearGradient{Angle: 180, From: c.Alpha(.18), To: c.Alpha(0)})
 }

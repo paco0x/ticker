@@ -39,7 +39,7 @@ func (a *app) hitStatus(p mygo.Point) bool {
 	return inside(a.tray.Bounds()) || a.strip.IsVisible() && inside(a.strip.Bounds())
 }
 func (a *app) position() {
-	a.win.SetBounds(flyoutRect(a.panelAnchor, a.panelDisplay.WorkArea, a.panelRows(), a.panelWidth()))
+	a.win.SetBounds(flyoutRect(a.panelAnchor, a.panelDisplay.WorkArea, a.panelHeight(), a.panelWidth()))
 }
 func (a *app) setupStatus() {
 	a.tray.SetIcon(trayIcon, false)

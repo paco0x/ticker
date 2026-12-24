@@ -16,6 +16,7 @@ import (
 type app struct {
 	catalogRequest  *ring
 	editing         bool
+	preferenceTab   *ui.Signal[int]
 	focus           *ui.Signal[string]
 	history         map[string][]point
 	retryChart      map[string]int64
@@ -58,6 +59,7 @@ type app struct {
 
 func newApp() *app {
 	return &app{
+		preferenceTab:   ui.NewSignal(0),
 		chartPauseUntil: map[string]int64{}, focus: ui.NewSignal(""), history: map[string][]point{}, retryChart: map[string]int64{},
 		openURL: mygo.Shell.OpenExternal, cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil),
 	}
@@ -114,12 +116,15 @@ func (a *app) reindex() {
 	}
 	a.filter()
 }
-func (a *app) persist() {
+func (a *app) saveSettings() {
 	if a.dir != "" {
 		if e := save(a.dir, a.cfg); e != nil {
 			a.message(a.t("Settings could not be saved", "设置保存失败"))
 		}
 	}
+}
+func (a *app) persist() {
+	a.saveSettings()
 	a.paint()
 	bump(a.settings)
 }

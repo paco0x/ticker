@@ -64,7 +64,7 @@ func TestShowcase(t *testing.T) {
 		a := sample()
 		a.keys.keys = []account{{"Demo", "sample"}}
 		showcasePrices(a)
-		height := float32(132 + a.panelRows()*28)
+		height := float32(a.panelHeight())
 		canvasHeight := height + 80
 		a.cfg.Language = lang
 		a.cfg.Bar = []string{"bitcoin", "ethereum"}
@@ -102,7 +102,7 @@ func TestShowcase(t *testing.T) {
 				})
 				ui.Text(a.t("Windows taskbar", "Windows 任务栏")).Style(place(48, 239), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
 				ui.Box().Style(place(48, 264), s.Width(float32(g.width)), s.Height(float32(g.height)), s.Radius(6), shadow).Children(func() { a.drawGrid(g, func() {}) })
-				ui.Box().Style(place(330, 40), s.Width(panelWidth), s.Height(height), s.Radius(14), s.Background(s.Hex("#ffffff")), shadow).Children(a.panel)
+				ui.Box().Style(place(330, 40), s.Width(panelWidth), s.Height(height), s.Radius(16), s.Overflow(s.Clip), s.Background(s.Hex("#f8f8fa")), shadow).Children(a.panel)
 			})
 		}
 		u := ui.NewTester(view, 370+panelWidth, canvasHeight)
@@ -121,5 +121,52 @@ func TestShowcase(t *testing.T) {
 		}
 		f.Close()
 		u.Close()
+	}
+}
+
+func TestWatchlistLayout(t *testing.T) {
+	a := sample()
+	a.keys.keys = []account{{"Demo", "sample"}}
+	a.last = "09:41:17"
+	showcasePrices(a)
+	u := ui.NewTester(a.panel, panelWidth, float32(a.panelHeight()))
+	defer u.Close()
+	u.SetScale(2)
+	u.Frame()
+	shot(u, "watchlist")
+	symbol, hasSymbol := u.Find("ETH")
+	name, _ := u.Find("Ethereum")
+	price, hasPrice := u.Find("$3,521")
+	change, _ := u.Find("-1.4%")
+	if !hasSymbol || !hasPrice || u.HasText("Watchlist") || name.Y <= symbol.Y || name.X != symbol.X || change.Y <= price.Y || price.X <= name.X {
+		t.Fatal(symbol, name, price, change, u.Texts())
+	}
+	u.SetDark(true)
+	u.Frame()
+	shot(u, "watchlist-dark")
+}
+
+func TestWatchlistScroll(t *testing.T) {
+	a := sample()
+	a.keys.keys = []account{{"Demo", "sample"}}
+	showcasePrices(a)
+	for _, x := range forex[:13] {
+		a.index[x.ID] = x
+		a.cfg.Menu = append(a.cfg.Menu, x.ID)
+	}
+	u := ui.NewTester(a.panel, panelWidth, 600)
+	defer u.Close()
+	u.Frame()
+	footer, _ := u.Find("Settings")
+	if last, ok := u.Find(a.detail(forex[12])); ok && last.Y < footer.Y {
+		t.Fatal("last row already visible", last)
+	}
+	shot(u, "long")
+	u.Scroll(ui.Point{X: 100, Y: 220}, 0, 1000)
+	u.Frame()
+	last, ok := u.Find(a.detail(forex[12]))
+	after, _ := u.Find("Settings")
+	if !ok || last.Y < 140 || last.Y+last.H > footer.Y || footer != after {
+		t.Fatal(last, footer, after, u.Texts())
 	}
 }

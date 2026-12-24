@@ -58,16 +58,16 @@ func statusFont(style appearance) objc.ID {
 func inBar(p mygo.Point, r mygo.Rectangle, d mygo.Display) bool {
 	return p.X >= r.X && p.X < r.X+r.Width && p.Y >= min(d.Bounds.Y, r.Y) && p.Y <= max(d.WorkArea.Y, r.Y+r.Height)
 }
-func panelRect(r, area mygo.Rectangle, n, width int) mygo.Rectangle {
+func panelRect(r, area mygo.Rectangle, height, width int) mygo.Rectangle {
 	w := min(width, area.Width)
-	h := min(area.Height, 132+min(max(1, n), max(1, area.Height/56))*28)
+	h := min(height, area.Height*9/10)
 	x := max(area.X, min(r.X+(r.Width-w)/2, area.X+area.Width-w))
 	y := min(area.Y+area.Height-h, max(area.Y, r.Y+r.Height)+4)
 	return mygo.Rectangle{X: x, Y: y, Width: w, Height: h}
 }
 func (a *app) position() {
 	r, d := a.panelAnchor, a.panelDisplay
-	a.win.SetBounds(panelRect(r, d.WorkArea, a.panelRows(), a.panelWidth()))
+	a.win.SetBounds(panelRect(r, d.WorkArea, a.panelHeight(), a.panelWidth()))
 }
 func fallbackAnchor(p mygo.Point, d mygo.Display, width int) mygo.Rectangle {
 	width = max(width, 32)

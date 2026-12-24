@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"log"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -36,13 +37,43 @@ func (a *app) ready() {
 		a.open()
 	}
 }
+func (a *app) setTranslucentPanel(on bool) {
+	a.cfg.TranslucentPanel = on
+	if a.win != nil {
+		a.win.SetActiveAppearance(on)
+		if on {
+			a.win.SetVibrancy(mygo.VibrancyGlassClear)
+		} else {
+			a.win.SetVibrancy(mygo.VibrancyNone)
+		}
+	}
+	a.persist()
+}
+
 func (a *app) mount() {
 	var err error
 	a.tray, err = mygo.NewTray(mygo.TrayOptions{ID: bundle, Title: "Ticker"})
 	if err != nil {
 		log.Fatal(err)
 	}
-	a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Width: a.panelWidth(), Height: 240, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, AlwaysOnTop: true, SkipTaskbar: true, Content: ui.View(a.panel)})
+	// Windows needs a material at creation to support enabling it later.
+	material := mygo.VibrancyNone
+	if a.cfg.TranslucentPanel || runtime.GOOS == "windows" {
+		material = mygo.VibrancyGlassClear
+	}
+	a.win = mygo.NewWindow(mygo.WindowOptions{
+		Title: "Ticker", Hidden: true, Frameless: true, Width: a.panelWidth(), Height: 240,
+		DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
+		AlwaysOnTop: true, SkipTaskbar: true, CornerRadius: 16,
+		Transparent: runtime.GOOS == "darwin", Vibrancy: material, Content: ui.View(a.panel),
+	})
+	if !a.cfg.TranslucentPanel && material != mygo.VibrancyNone {
+		a.win.SetVibrancy(mygo.VibrancyNone)
+	}
+	// A floating panel otherwise frosts clear glass when another app is active.
+	if a.cfg.TranslucentPanel {
+		a.win.SetActiveAppearance(true)
+	}
 	hideOnClose(a.win)
 	a.win.OnBlur(func() {
 		if !a.hitStatus(mygo.Screen.CursorScreenPoint()) {
@@ -131,30 +162,31 @@ func (a *app) style(k string) string {
 
 var styles = []string{"short", "initial", "ticker"}
 
-func (a *app) quick() {
-	a.win.Hide()
+func (a *app) quickItems() []*mygo.MenuItem {
 	item := func(s string, fn func()) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: s, Click: func(*mygo.MenuItem, *mygo.Window) { fn() }}
 	}
-	check := func(s string, b bool, fn func()) *mygo.MenuItem {
-		if b {
-			s = "✓  " + s
-		}
-		return item(s, fn)
-	}
-	var times, look []*mygo.MenuItem
-	for _, v := range intervals {
-		times = append(times, check(a.interval(v), a.cfg.Seconds == v, func() { a.setInterval(v) }))
-	}
 	ap := &a.cfg.Appearance
-	for _, k := range styles {
-		look = append(look, check(a.style(k), ap.Style == k, func() { ap.Style = k; a.persist() }))
-	}
-	look = append(look, check(a.t("Bold", "加粗"), ap.Bold, func() { ap.Bold = !ap.Bold; a.persist() }))
+	bold := &mygo.MenuItem{Label: a.t("Bold", "加粗"), Type: mygo.MenuItemCheckbox, Checked: ap.Bold, Click: func(it *mygo.MenuItem, _ *mygo.Window) { ap.Bold = it.Checked; a.persist() }}
+	size := &mygo.MenuItem{Label: fmt.Sprintf(a.t("Font size · %d pt", "字号 · %d pt"), ap.Size)}
 	for i := 10; i <= 14; i++ {
-		look = append(look, check(fmt.Sprintf("%d pt", i), ap.Size == i, func() { ap.Size = i; a.persist() }))
+		option := item(fmt.Sprintf("%d pt", i), func() { ap.Size = i; a.persist() })
+		option.Type, option.Checked = mygo.MenuItemRadio, i == ap.Size
+		size.Submenu = append(size.Submenu, option)
 	}
-	a.tray.SetMenu(mygo.NewMenu([]*mygo.MenuItem{item(a.t("Settings…", "设置…"), a.open), item(a.t("Refresh", "刷新"), a.refresh), {Label: a.t("Interval", "刷新间隔"), Submenu: times}, {Label: a.t("Appearance", "外观"), Submenu: look}, mygo.Separator(), item(a.t("Quit Ticker", "退出 Ticker"), mygo.App.Quit)}))
+	return []*mygo.MenuItem{
+		item(a.t("Refresh now", "立即刷新"), a.refresh),
+		mygo.Separator(),
+		bold, size,
+		item(a.t("Settings…", "设置…"), func() { a.preferenceTab.Set(watchlistTab); a.open() }),
+		mygo.Separator(),
+		item(a.t("Quit Ticker", "退出 Ticker"), mygo.App.Quit),
+	}
+}
+
+func (a *app) quick() {
+	a.win.Hide()
+	a.tray.SetMenu(mygo.NewMenu(a.quickItems()))
 	defer a.tray.SetMenu(nil)
 	a.tray.PopUpMenu()
 }
@@ -164,6 +196,12 @@ func (a *app) togglePanel(r mygo.Rectangle) {
 		a.win.Hide()
 		return
 	}
+	a.preparePanel(r)
+	a.win.Show()
+	a.win.Focus()
+}
+
+func (a *app) preparePanel(r mygo.Rectangle) {
 	d := mygo.Screen.DisplayNearestPoint(mygo.Point{X: r.X + r.Width/2, Y: r.Y + r.Height/2})
 	if r.Height <= 0 || r.Width <= 0 {
 		p := mygo.Screen.CursorScreenPoint()
@@ -177,6 +215,26 @@ func (a *app) togglePanel(r mygo.Rectangle) {
 		bump(a.rev)
 	}
 	a.position()
-	a.win.Show()
-	a.win.Focus()
+}
+
+// Preview without moving keyboard focus away from the slider.
+func (a *app) previewPanel() bool {
+	if a.win == nil || a.prefs == nil || a.win.IsVisible() {
+		return false
+	}
+	a.preparePanel(a.tray.Bounds())
+	r, p := a.win.Bounds(), a.prefs.Bounds()
+	area := a.panelDisplay.WorkArea
+	if r.X < p.X+p.Width && r.X+r.Width > p.X {
+		if p.X-r.Width-8 >= area.X {
+			r.X = p.X - r.Width - 8
+		} else if p.X+p.Width+8+r.Width <= area.X+area.Width {
+			r.X = p.X + p.Width + 8
+		} else {
+			r.X = area.X
+		}
+		a.win.SetBounds(r)
+	}
+	a.win.ShowInactive()
+	return true
 }

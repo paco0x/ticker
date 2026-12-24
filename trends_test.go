@@ -36,6 +36,9 @@ func TestChangeColors(t *testing.T) {
 	verify(red, green)
 	u := ui.NewTester(a.preferences, 740, 680)
 	defer u.Close()
+	if err := u.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
 	if err := u.Click("红涨绿跌"); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +62,7 @@ func TestTrendPanel(t *testing.T) {
 		a.history["bitcoin"] = append(a.history["bitcoin"], point{int64(i * 3600), 44533 - v})
 		a.history["ethereum"] = append(a.history["ethereum"], point{int64(i * 3600), 1427 + v})
 	}
-	u := ui.NewTester(a.panel, panelWidth, float32(132+a.panelRows()*28))
+	u := ui.NewTester(a.panel, panelWidth, float32(a.panelHeight()))
 	defer u.Close()
 	u.SetScale(2)
 	u.Frame()
@@ -177,7 +180,7 @@ func TestMarketBackfillWithoutKeys(t *testing.T) {
 		}
 		a.prices[id] = quote{Value: 141, Change: ptr(.25)}
 	}
-	u := ui.NewTester(a.panel, panelWidth, 272)
+	u := ui.NewTester(a.panel, panelWidth, float32(a.panelHeight()))
 	defer u.Close()
 	u.SetScale(2)
 	u.Frame()
