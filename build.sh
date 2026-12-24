@@ -45,12 +45,22 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
-if [[ -n ${SIGN_IDENTITY:-} ]]; then
+# Pin the public leaf fingerprint. Self-signed identities are omitted by find-identity -v.
+ticker_identity=67D7AB125745DBAAD509849D9FE51192D3945D50
+if [[ -n ${TICKER_SIGN_KEYCHAIN:-} ]]; then
+    codesign --force --timestamp=none --keychain "$TICKER_SIGN_KEYCHAIN" --sign "$ticker_identity" "$app"
+elif [[ -n ${SIGN_IDENTITY:-} ]]; then
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
+elif [[ -z ${CI:-} ]] && security find-identity -p codesigning | grep -F "$ticker_identity" >/dev/null; then
+    codesign --force --timestamp=none --sign "$ticker_identity" "$app"
 else
     codesign --force --sign - "$app"
 fi
 codesign --verify --strict --all-architectures "$app"
+if [[ -n ${TICKER_SIGN_KEYCHAIN:-} ]]; then
+    codesign --verify --all-architectures -R="identifier \"local.paco.CoinTicker\" and certificate leaf = H\"$ticker_identity\"" "$app"
+fi
+codesign -dr - "$app"
 # Replace the previous bundle as a whole, without copying stale files into releases.
 if [[ -e dist/Ticker.app ]]; then mv dist/Ticker.app "$work/previous.app"; fi
 mv "$app" dist/Ticker.app

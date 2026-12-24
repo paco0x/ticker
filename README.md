@@ -8,7 +8,7 @@ Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-sh
 
 ## Install
 
-- **macOS 15+** · Open the universal DMG and drag Ticker to Applications. Supports Apple Silicon and Intel. The app is ad hoc signed and has not been notarized. If blocked, verify the source and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
+- **macOS 15+** · Open the universal DMG and drag Ticker to Applications. Supports Apple Silicon and Intel. The app has not been notarized by Apple. If blocked, verify the source and follow [Apple’s instructions](https://support.apple.com/en-us/102445).
 - **Windows 10/11** · Run the `amd64-setup.exe` installer for Intel or AMD, or `arm64-setup.exe` for Windows on Arm. You can also extract the matching ZIP to a writable folder and run `Ticker.exe`.
 
 ## Get started

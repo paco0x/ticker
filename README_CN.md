@@ -8,7 +8,7 @@
 
 ## 安装
 
-- **macOS 15 及以上** · 打开通用版 DMG，将 Ticker 拖入「应用程序」。支持 Apple Silicon 和 Intel。应用使用临时签名，尚未通过 Apple 公证。如被拦截，请先核实下载来源，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。
+- **macOS 15 及以上** · 打开通用版 DMG，将 Ticker 拖入「应用程序」。支持 Apple Silicon 和 Intel。应用尚未通过 Apple 公证。如被拦截，请先核实下载来源，再按 [Apple 的说明](https://support.apple.com/zh-cn/102445) 操作。
 - **Windows 10/11** · Intel 或 AMD 电脑下载以 `amd64-setup.exe` 结尾的安装包，Windows on Arm 电脑下载 `arm64-setup.exe`。也可将对应的 ZIP 解压到可写目录，运行 `Ticker.exe`。
 
 ## 快速上手

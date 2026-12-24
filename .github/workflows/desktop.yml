@@ -26,12 +26,36 @@ jobs:
           go mod verify
           go vet ./...
           go test ./...
+      - name: Import Ticker signing identity
+        if: github.event_name == 'push' && github.repository == 'paco0x/ticker'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keychain="$RUNNER_TEMP/ticker.keychain-db"
+          file="$RUNNER_TEMP/ticker.p12"
+          trap 'rm -f "$file"' EXIT
+          keypass=$(openssl rand -hex 32)
+          echo "::add-mask::$keypass"
+          printf '%s' "${CERTIFICATE:?}" | base64 -D > "$file"
+          security create-keychain -p "$keypass" "$keychain"
+          security unlock-keychain -p "$keypass" "$keychain"
+          security import "$file" -k "$keychain" -P "${PASSWORD:?}" -f pkcs12 -T /usr/bin/codesign -x
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keypass" "$keychain" >/dev/null
+          echo "TICKER_SIGN_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
       - name: Build universal app
         if: github.ref_type != 'tag'
         run: ./build.sh
       - name: Package tagged version
         if: github.ref_type == 'tag'
         run: VERSION="${GITHUB_REF_NAME#v}" ./package.sh
+      - name: Remove signing keychain
+        if: always() && github.event_name == 'push' && github.repository == 'paco0x/ticker'
+        run: |
+          keychain="$RUNNER_TEMP/ticker.keychain-db"
+          if [[ -f "$keychain" ]]; then security delete-keychain "$keychain"; fi
       - name: Sign the automatic update
         if: github.ref_type == 'tag'
         env:
@@ -141,7 +165,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INSTALL_NOTES: |
-            **macOS** · Download the universal DMG and drag Ticker into Applications. Supports macOS 15+ on Apple Silicon and Intel. This build is ad hoc signed and has not been notarized. [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
+            **macOS** · Download the universal DMG and drag Ticker into Applications. Supports macOS 15+ on Apple Silicon and Intel. This build is self-signed and has not been notarized. [Apple's first-launch instructions](https://support.apple.com/en-us/102445).
 
             **Windows** · Run the amd64 setup on Intel or AMD PCs, or the arm64 setup on Windows on Arm. Portable ZIPs are also available. Open Ticker from the notification area and choose a one- or two-column price display in Settings.
 
