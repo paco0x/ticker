@@ -1,6 +1,6 @@
 # Ticker
 
-[English](README.md) · 简体中文 · [下载最新版](https://github.com/paco0x/ticker/releases/latest)
+[English](README.md) · 简体中文 · [官网](https://paco0x.github.io/ticker/) · [下载最新版](https://github.com/paco0x/ticker/releases/latest)
 
 在 macOS 菜单栏或 Windows 任务栏查看加密货币、外汇、美股、港股和 A 股行情。
 

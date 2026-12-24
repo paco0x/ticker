@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticker · Markets at a glance</title>
+<meta name="description" content="Track crypto, forex and stocks in the macOS menu bar or Windows taskbar.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="apple" viewBox="0 0 24 24"><path d="M17.1 1c.1 2.6-2 5-4.8 5 .1-2.5 2.1-4.7 4.8-5ZM21 8.4c-3.5 2.2-3.2 7 .6 8.6-1.1 3-3.1 6.1-5.1 6-1.6 0-2.2-1-4.2-1s-2.7 1-4.2 1C5.4 23 2 16.8 2.5 12.1 3 7.6 6.6 5.4 10 6.7c1.7.7 2.3.7 4.1 0 2.8-1.2 5.7-.3 6.9 1.7"/></symbol>
+<symbol id="win" viewBox="0 0 24 24"><path d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"/></symbol></svg>
+<header><a class="logo" href="#"><img src="icon.png" alt="">Ticker</a>
+<nav><a href="#updates" data-zh="更新日志">Changelog</a><button id="language">中文</button></nav>
+<a class="github" href="https://github.com/paco0x/ticker"><svg viewBox="0 0 24 24"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6V21c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.8 0-.8 0-.8 1.2.1 1.9 1.3 1.9 1.3 1 1.9 2.8 1.4 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6A4.7 4.7 0 0 1 5.7 8.5a4.5 4.5 0 0 1 .1-3.2s1-.3 3.3 1.2a11 11 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 3 .1 3.2a4.7 4.7 0 0 1 1.3 3.3c0 4.6-2.8 5.6-5.5 6 .5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5"/></svg>GitHub</a></header>
+<main>
+<div class="hero" id="download">
+<h1 data-zh="市场行情，抬眼即见">Markets at a glance.</h1>
+<p data-zh="在 Mac 菜单栏或 Windows 任务栏查看加密货币、外汇、美股、港股和 A 股。">Track crypto, forex and stocks in your Mac menu bar or Windows taskbar.</p>
+<div class="actions"><a class="primary" id="mac" href="https://github.com/paco0x/ticker/releases/latest"><svg><use href="#apple"/></svg><span data-zh="下载 macOS 版">Get for macOS</span></a><button id="windows"><svg><use href="#win"/></svg><span data-zh="下载 Windows 版">Get for Windows</span></button></div>
+<a class="version" href="#updates" data-zh="最新版本">Latest release</a>
+</div>
+<figure id="preview">
+<div class="desktop">
+<div class="bar" aria-hidden="true"><svg><use href="#apple"/></svg><b data-zh="访达">Finder</b><span data-zh="文件　编辑　显示　前往　窗口　帮助">File　Edit　View　Go　Window　Help</span>
+<strong>₿ 67,582　Ξ 3,521</strong>
+<svg viewBox="0 0 94 20" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="1" y="4" width="22" height="12" rx="3"/><rect x="4" y="7" width="15" height="6" fill="currentColor"/><path d="M26 8v4M39 7q9-9 18 0M42 10q6-6 12 0M45 13q3-3 6 0M47 16h2M84 13l6 6"/><circle cx="80" cy="9" r="6"/></svg><time>09:41</time></div>
+<button class="shot"><img alt="Ticker" src="watchlist-en.png"></button>
+</div>
+<figcaption><span data-zh="示例行情">Sample prices</span> · <button id="expand" data-zh="查看完整截图">Full screenshot</button></figcaption>
+</figure>
+<section id="features"><div class="grid">
+<article><h3 data-zh="固定常看行情">Pin your favorites</h3><p data-zh="将常看的价格固定在桌面栏，拖动自选列表调整顺序。">Pin prices to your bar and drag to reorder your watchlist.</p></article>
+<article><h3 data-zh="悬停查看走势">Hover for charts</h3><p data-zh="查看股票最近交易日的走势，或加密货币和外汇近 24 小时的变化。">See the latest stock session or 24 hours of crypto and forex prices.</p></article>
+<article><h3 data-zh="自定义外观">Make it yours</h3><p data-zh="调整字号、涨跌颜色和背景透明度。">Choose your font size, gain and loss colors, and background opacity.</p></article>
+</div></section>
+<section id="updates" class="split"><h2 data-zh="更新日志">Changelog</h2><div><div id="history"></div>
+<a class="all" href="https://github.com/paco0x/ticker/releases" data-zh="在 GitHub 查看全部版本">All releases on GitHub</a></div></section>
+</main>
+<footer><a class="logo" href="#"><img src="icon.png" alt="">Ticker</a><a href="https://github.com/paco0x/ticker/issues" data-zh="反馈问题">Report an issue</a></footer>
+<dialog id="installer"><button class="close">×</button><h3 data-zh="下载 Windows 版">Get for Windows</h3><p>Windows 10 / 11</p>
+<a id="amd" class="primary" href="https://github.com/paco0x/ticker/releases/latest">Intel / AMD · x64</a>
+<a id="arm" class="secondary" href="https://github.com/paco0x/ticker/releases/latest">Windows on Arm · ARM64</a>
+<a class="other" href="https://github.com/paco0x/ticker/releases/latest" data-zh="其他下载与校验文件">Other downloads and checksums</a></dialog>
+<dialog id="gallery"><button class="close">×</button><img src="watchlist-en.png" alt="Ticker"><small data-zh="界面截图 · 示例行情">Ticker · Sample prices</small></dialog>
+<script src="app.js"></script></html>

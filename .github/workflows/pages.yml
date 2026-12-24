@@ -1,0 +1,50 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'Assets/watchlist-*.png', '.github/workflows/pages.yml', '.github/build-site.sh']
+  # Desktop creates releases with GITHUB_TOKEN, which does not trigger release workflows.
+  workflow_run:
+    workflows: [Desktop]
+    types: [completed]
+  release:
+    types: [published, edited, deleted, unpublished, released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.repository == 'paco0x/ticker' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Build website from published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/build-site.sh
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+      - uses: actions/deploy-pages@v5
+        id: deployment

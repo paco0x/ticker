@@ -1,6 +1,6 @@
 # Ticker
 
-English · [简体中文](README_CN.md) · [Download](https://github.com/paco0x/ticker/releases/latest)
+English · [简体中文](README_CN.md) · [Website](https://paco0x.github.io/ticker/) · [Download](https://github.com/paco0x/ticker/releases/latest)
 
 Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-shares from the macOS menu bar or Windows taskbar.
 
