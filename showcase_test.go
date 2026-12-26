@@ -46,6 +46,42 @@ func showcasePrices(a *app) {
 	}
 }
 
+// Draw the tray around the real transparent Windows strip using demo data.
+func showcaseTaskbar(a *app, g priceGrid) {
+	ink := s.Hex("#16181c")
+	ui.Row().Style(s.Width(235), s.Height(50), s.Align(s.Center), s.Radius(9),
+		ui.GradientFill(ui.LinearGradient{From: s.Hex("#e6eafa"), To: s.Hex("#d7e8f8"), Angle: 90})).Children(func() {
+		ui.Box().Style(s.Width(84), s.Height(float32(g.height))).Children(func() {
+			a.drawGridOn(g, func() {}, true, false)
+		})
+		ui.Box().Style(s.Width(62), s.Height(24)).Draw(func(p *ui.Painter, r ui.Rect) {
+			line := func(coords ...float32) {
+				var path ui.Path
+				path.MoveTo(r.X+coords[0], r.Y+coords[1])
+				for i := 2; i < len(coords); i += 2 {
+					path.LineTo(r.X+coords[i], r.Y+coords[i+1])
+				}
+				p.StrokePath(&path, 1.3, ink)
+			}
+			line(11, 14, 16, 9, 21, 14)
+			for i := 0; i < 4; i++ {
+				x := float32(32 + i*3)
+				line(x, 17, x, 14-float32(i)*3)
+			}
+			line(49, 8, 49, 16, 61, 16, 61, 8, 49, 8)
+			line(63, 11, 63, 13)
+			for i := float32(10); i <= 14; i++ {
+				line(51, i, 58, i)
+			}
+		})
+		ui.Column().Style(s.Grow(1), s.Padding(0, 11, 0, 0), s.Align(s.End)).Children(func() {
+			for _, text := range []string{"09:41", "2026/12/26"} {
+				ui.Text(text).Style(s.FontSize(11), s.TextColor(ink))
+			}
+		})
+	})
+}
+
 // Render both README examples from the app views and synthetic quotes.
 // No settings, user files, Keychain or network access.
 func TestShowcase(t *testing.T) {
@@ -71,7 +107,7 @@ func TestShowcase(t *testing.T) {
 		a.last = "09:41"
 		a.cfg.Appearance.Size = 13
 		a.cfg.Appearance.Style = "ticker"
-		g := grid(a.pinned(), "double", 13, 0)
+		g := grid(a.pinned(), "single", 13, 0)
 		a.cfg.Appearance.Style = "short"
 		view := func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), ui.GradientFill(ui.LinearGradient{From: s.Hex("#101739"), To: s.Hex("#622380"), Angle: 112})).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -101,7 +137,7 @@ func TestShowcase(t *testing.T) {
 					ui.Text(a.title()).Style(strong, s.FontSize(15), s.TextColor(s.Hex("#ffffff")))
 				})
 				ui.Text(a.t("Windows taskbar", "Windows 任务栏")).Style(place(48, 239), s.FontSize(14), s.TextColor(s.Hex("#dedcfa")))
-				ui.Box().Style(place(48, 264), s.Width(float32(g.width)), s.Height(float32(g.height)), s.Radius(6), shadow).Children(func() { a.drawGrid(g, func() {}) })
+				ui.Box().Style(place(48, 264), s.Radius(9), s.Overflow(s.Clip), shadow).Children(func() { showcaseTaskbar(a, g) })
 				ui.Box().Style(place(330, 40), s.Width(panelWidth), s.Height(height), s.Radius(16), s.Overflow(s.Clip), s.Background(s.Hex("#f8f8fa")), shadow).Children(a.panel)
 			})
 		}
