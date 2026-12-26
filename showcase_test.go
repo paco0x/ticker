@@ -46,37 +46,44 @@ func showcasePrices(a *app) {
 	}
 }
 
-// Draw the tray around the real transparent Windows strip using demo data.
+// Recreate the system tray with synthetic data and no personal app icons.
 func showcaseTaskbar(a *app, g priceGrid) {
-	ink := s.Hex("#16181c")
-	ui.Row().Style(s.Width(235), s.Height(50), s.Align(s.Center), s.Radius(9),
-		ui.GradientFill(ui.LinearGradient{From: s.Hex("#e6eafa"), To: s.Hex("#d7e8f8"), Angle: 90})).Children(func() {
-		ui.Box().Style(s.Width(84), s.Height(float32(g.height))).Children(func() {
+	ink := s.Hex("#1a1a1a")
+	ui.Row().Style(s.Width(235), s.Height(48), s.Align(s.Center), s.Radius(9),
+		ui.GradientFill(ui.LinearGradient{From: s.Hex("#e6eafa"), To: s.Hex("#dcecf8"), Angle: 90})).Children(func() {
+		ui.Box().Style(s.Width(79), s.Height(float32(g.height))).Children(func() {
 			a.drawGridOn(g, func() {}, true, false)
 		})
-		ui.Box().Style(s.Width(62), s.Height(24)).Draw(func(p *ui.Painter, r ui.Rect) {
+		ui.Box().Style(s.Width(76), s.Height(24)).Draw(func(p *ui.Painter, r ui.Rect) {
 			line := func(coords ...float32) {
 				var path ui.Path
 				path.MoveTo(r.X+coords[0], r.Y+coords[1])
 				for i := 2; i < len(coords); i += 2 {
 					path.LineTo(r.X+coords[i], r.Y+coords[i+1])
 				}
-				p.StrokePath(&path, 1.3, ink)
+				p.StrokePath(&path, 1.15, ink)
 			}
-			line(11, 14, 16, 9, 21, 14)
-			for i := 0; i < 4; i++ {
-				x := float32(32 + i*3)
-				line(x, 17, x, 14-float32(i)*3)
+			arc := func(cx, cy, radius, angle float64) {
+				var points []float32
+				for i := -8; i <= 8; i++ {
+					t := angle + float64(i)*math.Pi/32
+					points = append(points, float32(cx+radius*math.Cos(t)), float32(cy+radius*math.Sin(t)))
+				}
+				line(points...)
 			}
-			line(49, 8, 49, 16, 61, 16, 61, 8, 49, 8)
-			line(63, 11, 63, 13)
-			for i := float32(10); i <= 14; i++ {
-				line(51, i, 58, i)
+			line(10, 14, 15, 9, 20, 14)
+			for _, radius := range []float64{4, 7, 10} {
+				arc(38, 17, radius, -math.Pi/2)
+			}
+			line(37, 16.5, 39, 16.5)
+			line(53, 10, 56, 10, 60, 6.5, 60, 17.5, 56, 14, 53, 14, 53, 10)
+			for _, radius := range []float64{3, 5.5, 8} {
+				arc(60, 12, radius, 0)
 			}
 		})
-		ui.Column().Style(s.Grow(1), s.Padding(0, 11, 0, 0), s.Align(s.End)).Children(func() {
-			for _, text := range []string{"09:41", "2026/12/26"} {
-				ui.Text(text).Style(s.FontSize(11), s.TextColor(ink))
+		ui.Column().Style(s.Grow(1), s.Padding(0, 12, 2, 0), s.Align(s.End)).Children(func() {
+			for _, text := range []string{a.t("9:41 AM", "09:41"), a.t("12/26/2026", "2026/12/26")} {
+				ui.Text(text).Style(s.Height(16), s.Font("Segoe UI Variable Text"), s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(ink))
 			}
 		})
 	})
@@ -105,9 +112,9 @@ func TestShowcase(t *testing.T) {
 		a.cfg.Language = lang
 		a.cfg.Bar = []string{"bitcoin", "ethereum"}
 		a.last = "09:41"
-		a.cfg.Appearance.Size = 13
+		a.cfg.Appearance.Size = 12
 		a.cfg.Appearance.Style = "ticker"
-		g := grid(a.pinned(), "single", 13, 0)
+		g := grid(a.pinned(), "single", a.cfg.Appearance.Size, 0)
 		a.cfg.Appearance.Style = "short"
 		view := func() {
 			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), ui.GradientFill(ui.LinearGradient{From: s.Hex("#101739"), To: s.Hex("#622380"), Angle: 112})).Draw(func(p *ui.Painter, r ui.Rect) {
