@@ -42,12 +42,19 @@ func drawable(pts []point) bool {
 	return false
 }
 
+func (a *app) chartPoints(id string) []point {
+	if pts := a.metalCharts[id]; len(pts) > 0 {
+		return pts
+	}
+	return a.history[id]
+}
+
 func (a *app) hasTrendPanel() bool {
 	if a.editing {
 		return false
 	}
 	for _, id := range a.cfg.Menu {
-		if drawable(a.history[id]) {
+		if drawable(a.chartPoints(id)) {
 			return true
 		}
 	}
@@ -64,7 +71,7 @@ func (a *app) trendPanel() {
 				break
 			}
 		}
-		pts := a.history[x.ID]
+		pts := a.chartPoints(x.ID)
 		q := a.prices[x.ID]
 		delta, c := a.changeStyle(x, q)
 		period := a.t("No chart", "暂无走势")
@@ -75,8 +82,12 @@ func (a *app) trendPanel() {
 			} else {
 				period = fmt.Sprintf(a.t("%d min", "%d 分钟"), max(1, mins))
 			}
+		} else if metalSymbol(x.ID) != "" && q.Value > 0 {
+			period = a.t("Sampling…", "采集中…")
 		}
-		if x.Exchange != "" && drawable(pts) {
+		if len(a.metalCharts[x.ID]) > 0 {
+			period = "CFD " + time.Unix(pts[len(pts)-1].Time, 0).In(beijingTime).Format("01-02")
+		} else if x.Exchange != "" && drawable(pts) {
 			period = time.Unix(pts[len(pts)-1].Time, 0).UTC().Format("01-02")
 		} else if q.Value <= 0 && drawable(pts) {
 			period = a.t("Cached", "缓存走势")

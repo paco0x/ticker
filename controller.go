@@ -19,6 +19,7 @@ type app struct {
 	preferenceTab   *ui.Signal[int]
 	focus           *ui.Signal[string]
 	history         map[string][]point
+	metalCharts     map[string][]point
 	retryChart      map[string]int64
 	chartLoads      int
 	chartPauseUntil map[string]int64
@@ -61,6 +62,7 @@ type app struct {
 func newApp() *app {
 	return &app{
 		preferenceTab:   ui.NewSignal(0),
+		metalCharts:     map[string][]point{},
 		chartPauseUntil: map[string]int64{}, focus: ui.NewSignal(""), history: map[string][]point{}, retryChart: map[string]int64{},
 		openURL: mygo.Shell.OpenExternal, cfg: initial(), src: "all", plan: "Demo", prices: map[string]quote{}, coins: defaults, keys: &ring{}, failures: map[string]quoteFailure{}, busy: map[string]bool{}, rev: ui.NewSignal(0), settings: ui.NewSignal(0), query: ui.NewSignal(""), draft: ui.NewSignal(""), lang: ui.NewSignal("system"), rows: ui.NewSignalFunc([]asset{}, nil),
 	}
@@ -219,6 +221,7 @@ func (a *app) selectItem(x asset) {
 	a.cfg.selectAsset(x)
 	if !slices.Contains(a.cfg.Menu, x.ID) {
 		delete(a.history, x.ID)
+		delete(a.metalCharts, x.ID)
 		delete(a.retryChart, x.ID)
 		a.saveTrends()
 	}
@@ -493,7 +496,14 @@ func (a *app) refresh() {
 			if k == "fx" {
 				m, err = a.fx.quotes(ids)
 			} else if k == "metal" {
-				m, err = a.metals.quotes(ids)
+				m, err = a.metals.quotes(ids, func(id string, q quote) {
+					mygo.RunOnMain(func() {
+						if a.prices[id].Value == 0 && slices.Contains(a.cfg.Menu, id) {
+							a.prices[id] = q
+							a.paint()
+						}
+					})
+				})
 			} else {
 				m = map[string]quote{}
 				size := 40

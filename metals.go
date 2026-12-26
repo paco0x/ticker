@@ -50,8 +50,9 @@ func (c *metalCache) spot(symbol string) (spotMetal, error) {
 	return v, nil
 }
 
-func (c *metalCache) quotes(ids []string) (map[string]quote, error) {
+func (c *metalCache) quotes(ids []string, onSpot func(string, quote)) (map[string]quote, error) {
 	out := map[string]quote{}
+	spots := make(map[string]spotMetal)
 	var failure error
 	for _, id := range ids {
 		symbol := metalSymbol(id)
@@ -63,6 +64,13 @@ func (c *metalCache) quotes(ids []string) (map[string]quote, error) {
 			failure = err
 			continue
 		}
+		spots[id] = v
+		if onSpot != nil {
+			onSpot(id, quote{Value: v.Price, Stamp: v.UpdatedAt.Local().Format(time.DateTime)})
+		}
+	}
+	// Never delay a spot price for another metal's previous-day lookup.
+	for id, v := range spots {
 		out[id] = c.refs.referenceQuote(id, v.Price, v.UpdatedAt)
 	}
 	return out, failure

@@ -123,10 +123,6 @@ func (a *app) backfill(dispatch func(func())) {
 				a.history[id] = mergePoints(nil, pts, now)
 			}
 		}
-		// Yahoo does not publish intraday bars for our spot metal pairs.
-		if metalSymbol(id) != "" {
-			continue
-		}
 		source := x.chartSource()
 		crypto := source == "CoinGecko"
 		if now < a.retryChart[id] || now < a.chartPauseUntil[source] {
@@ -154,9 +150,14 @@ func (a *app) backfill(dispatch func(func())) {
 						a.chartPauseUntil[source] = now + 60
 						a.retryChart[id] = a.chartPauseUntil[source]
 					}
-					if err == nil && slices.Contains(a.cfg.Menu, id) {
+					fallback := source == "Sina" && len(a.metalCharts[id]) > 0
+					if (err == nil || fallback) && slices.Contains(a.cfg.Menu, id) {
 						hadPanel := a.hasTrendPanel()
-						if crypto {
+						if source == "Sina" {
+							// Keep reference CFD prices separate from local spot samples.
+							// Failed requests revert to the local series.
+							a.metalCharts[id] = incoming
+						} else if crypto {
 							a.history[id] = mergePoints(incoming, a.history[id], now)
 							a.retryChart[id] = now + 6*3600
 						} else {

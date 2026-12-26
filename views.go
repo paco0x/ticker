@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -174,6 +175,10 @@ func (a *app) quoteTooltip(x asset, name string, q quote) string {
 	if q.Stamp != "" {
 		parts = append(parts, q.Stamp)
 	}
+	if pts := a.metalCharts[x.ID]; len(pts) > 0 {
+		parts = append(parts, a.t("Sina CFD reference chart through ", "新浪财经 CFD 参考走势截至 ")+
+			time.Unix(pts[len(pts)-1].Time, 0).In(beijingTime).Format("01-02 15:04 UTC+8"))
+	}
 	if v := usdCap(x, q, a.rates); v > 0 {
 		parts = append(parts, numbers.Sprintf("$%.0f", v))
 	}
@@ -186,7 +191,7 @@ func (a *app) quoteRow(x asset, trends bool) {
 	symbol := x.label(a.zh())
 	style := s.Of(s.TextAlign(s.End), s.NoWrap(true))
 	delta, c := a.changeStyle(x, q)
-	points := a.history[x.ID]
+	points := a.chartPoints(x.ID)
 	row := ui.Row().Style(line, hover, s.Height(panelRowHeight), s.Padding(0, 7))
 	if trends {
 		row = row.Style(s.Hover(s.Background(s.Palette.Text.Alpha(.065)))).OnHover(func(in bool) {

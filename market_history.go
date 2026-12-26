@@ -12,6 +12,9 @@ import (
 )
 
 func (x asset) chartSource() string {
+	if metalSymbol(x.ID) != "" {
+		return "Sina"
+	}
 	switch x.kind() {
 	case "crypto":
 		return "CoinGecko"
@@ -23,6 +26,13 @@ func (x asset) chartSource() string {
 }
 
 func (x asset) marketHistory() ([]point, error) {
+	if symbol := metalSymbol(x.ID); symbol != "" {
+		b, err := fetch("https://stock2.finance.sina.com.cn/futures/api/json.php/GlobalFuturesService.getGlobalFuturesMinLine?symbol="+symbol, account{})
+		if err != nil {
+			return nil, err
+		}
+		return parseMetalSession(b, time.Now().Unix())
+	}
 	if x.chartSource() == "Tencent" {
 		code := x.Exchange + x.Symbol
 		b, err := tencent("https://web.ifzq.gtimg.cn/appstock/app/day/query?code=" + url.QueryEscape(code))
@@ -48,6 +58,43 @@ func (x asset) marketHistory() ([]point, error) {
 }
 
 var noChart = errors.New("missing intraday series")
+
+var beijingTime = time.FixedZone("UTC+8", 8*3600)
+
+// Sina's London metal CFD session spans midnight in Beijing. The opening
+// row has four extra fields. Read the trade price, not the running average.
+func parseMetalSession(b []byte, now int64) ([]point, error) {
+	var data struct {
+		Rows [][]string `json:"minLine_1d"`
+	}
+	if err := json.Unmarshal(b, &data); err != nil {
+		return nil, err
+	}
+	var pts []point
+	var last int64
+	for _, row := range data.Rows {
+		if len(row) != 6 && len(row) != 10 {
+			continue
+		}
+		row = row[len(row)-6:]
+		stamp, err := time.ParseInLocation(time.DateTime, row[5], beijingTime)
+		if err != nil || stamp.Unix() > now || stamp.Format("15:04") != row[0] {
+			continue
+		}
+		v, err := strconv.ParseFloat(row[1], 64)
+		if err != nil || !(v > 0) || math.IsInf(v, 0) {
+			continue
+		}
+		last = max(last, stamp.Unix())
+		pts = append(pts, point{stamp.Unix(), v})
+	}
+	// Retain the last trading session over weekends and holidays.
+	pts = mergePoints(nil, pts, last)
+	if last < now-5*daySeconds || !drawable(pts) {
+		return nil, noChart
+	}
+	return pts, nil
+}
 
 func parseTencentDay(b []byte, code string, now int64) ([]point, error) {
 	var result struct {

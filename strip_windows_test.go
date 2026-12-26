@@ -32,7 +32,7 @@ func TestTaskbarClockLayout(t *testing.T) {
 		t.Fatal(ap, a.cfg.TrayLayout)
 	}
 	g := grid([]string{"BTC 48,921", "ETH 1,558"}, a.cfg.TrayLayout, ap.Size, 0)
-	u := ui.NewTester(func() { a.drawGridOn(g, func() {}, true, false) }, float32(g.width), float32(g.height))
+	u := ui.NewTester(func() { a.drawGridOn(g, func() {}, false) }, float32(g.width), float32(g.height))
 	defer u.Close()
 	u.SetScale(1.5)
 	u.Frame()
@@ -52,7 +52,7 @@ func TestTaskbarDigitWidths(t *testing.T) {
 		for _, digit := range "0123456789" {
 			price := strings.Repeat(string(digit), 5)
 			g := grid([]string{"III " + price, "WWW 1,234"}, "single", 12, 0)
-			u := ui.NewTester(func() { a.drawGridOn(g, func() {}, true, false) }, float32(g.width), float32(g.height))
+			u := ui.NewTester(func() { a.drawGridOn(g, func() {}, false) }, float32(g.width), float32(g.height))
 			u.SetScale(1.5)
 			u.Frame()
 			p, ok := u.Find(price)

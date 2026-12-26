@@ -27,7 +27,6 @@ type appearance struct {
 }
 type config struct {
 	TrayLayout            string
-	AboveTaskbar          bool
 	DisableUpdates        bool
 	ShowTypeColumn        bool
 	TranslucentPanel      bool

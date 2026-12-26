@@ -21,7 +21,6 @@ var trayIcon []byte
 
 type platformState struct {
 	strip        *mygo.Window
-	stripInside  bool
 	clock        *clockHost
 	clockVisible bool
 	pricesGrid   priceGrid
@@ -51,7 +50,7 @@ func (a *app) setupStatus() {
 	a.tray.OnAppearanceChange(func() { bump(a.stripRev) })
 	// MyGo enforces DisableMove on WM_WINDOWPOSCHANGING, even for SetBounds.
 	// Keep the strip movable so Explorer's tray can be followed.
-	a.strip = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Transparent: true, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, DisableFocus: true, DisableShadow: true, SkipTaskbar: true, AlwaysOnTop: true, Width: 180, Height: 36, Content: ui.View(func() {
+	a.strip = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Transparent: true, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, DisableFocus: true, DisableShadow: true, SkipTaskbar: true, Width: 180, Height: 36, Content: ui.View(func() {
 		ui.Current().Root().Style(s.Background(s.Transparent))
 		ui.Dynamic(func() {
 			a.stripRev.Get()
@@ -59,7 +58,7 @@ func (a *app) setupStatus() {
 			if a.clockVisible {
 				g = priceGrid{}
 			}
-			a.drawGridOn(g, func() { a.togglePanel(a.strip.Bounds()) }, a.stripInside, a.tray.Dark())
+			a.drawGridOn(g, func() { a.togglePanel(a.strip.Bounds()) }, a.tray.Dark())
 		})
 	})})
 	hideOnClose(a.strip)
@@ -127,7 +126,6 @@ func (a *app) platformSettings() {
 				return a.t("Two columns", "双栏")
 			}
 		}, func(k string) { a.cfg.TrayLayout = k; a.persist() })
-		check(a.cfg.AboveTaskbar, a.t("Outside taskbar", "放在任务栏外侧"), func(b bool) { a.cfg.AboveTaskbar = b; a.persist() })
 	})
 }
 
@@ -167,17 +165,15 @@ func attachStrip(hwnd, parent uintptr) bool {
 	const styleIndex = ^uintptr(15) // GWL_STYLE
 	const child, popup = 0x40000000, 0x80000000
 	old, _, _ := getStyle.Call(hwnd, styleIndex)
-	if parent != 0 {
-		setStyle.Call(hwnd, styleIndex, old&^popup|child)
-	}
-	setParent.Call(hwnd, parent)
-	actual, _, _ := getAncestor.Call(hwnd, 1) // GA_PARENT
-	if parent != 0 && actual != parent {
-		setStyle.Call(hwnd, styleIndex, old)
+	if parent == 0 {
 		return false
 	}
-	if parent == 0 {
-		setStyle.Call(hwnd, styleIndex, old&^child|popup)
+	setStyle.Call(hwnd, styleIndex, old&^popup|child)
+	setParent.Call(hwnd, parent)
+	actual, _, _ := getAncestor.Call(hwnd, 1) // GA_PARENT
+	if actual != parent {
+		setStyle.Call(hwnd, styleIndex, old)
+		return false
 	}
 	return true
 }
@@ -198,8 +194,7 @@ func (a *app) placeStrip() {
 	}
 	notify := windowRect(shellWindow(shell, "TrayNotifyWnd"), scale)
 	hwnd := a.strip.NativeHandle()
-	r := stripRect(g, d.WorkArea, bar, notify, a.cfg.AboveTaskbar)
-	inside := notify.Width > 0 && !a.cfg.AboveTaskbar && r.Y >= bar.Y && r.Y+r.Height <= bar.Y+bar.Height
+	r, inside := stripRect(g, bar, notify)
 	if inside {
 		tasks := shellWindow(shell, "ReBarWindow32")
 		var owner uint32
@@ -222,33 +217,29 @@ func (a *app) placeStrip() {
 		r, inside = freeStripSlot(r, bar, notify, occupied)
 	}
 	parent, _, _ := getAncestor.Call(hwnd, 1)
-	if inside && parent != shell {
-		inside = attachStrip(hwnd, shell)
-	}
-	if !inside {
-		if a.stripInside {
-			attachStrip(hwnd, 0)
+	if !inside || (parent != shell && !attachStrip(hwnd, shell)) {
+		if a.strip.IsVisible() {
+			a.strip.Hide()
 		}
-		r = stripRect(g, d.WorkArea, bar, notify, true)
+		return
 	}
-	changed := inside != a.stripInside
-	if changed {
-		a.stripInside = inside
-		bump(a.stripRev)
-	}
-	if inside {
-		// Child coordinates are relative to the taskbar client origin.
-		if changed || r != windowRect(hwnd, scale) {
-			pixel := func(n int) int32 { return int32(math.Round(float64(n) * scale)) }
-			pt := struct{ X, Y int32 }{X: pixel(r.X), Y: pixel(r.Y)}
-			screenToClient.Call(shell, uintptr(unsafe.Pointer(&pt)))
-			setPos.Call(hwnd, 0, uintptr(pt.X), uintptr(pt.Y), uintptr(pixel(r.Width)), uintptr(pixel(r.Height)), 0x30)
+	// Child coordinates are relative to the taskbar client origin.
+	if parent != shell || r != windowRect(hwnd, scale) {
+		pixel := func(n int) int32 { return int32(math.Round(float64(n) * scale)) }
+		pt := struct{ X, Y int32 }{X: pixel(r.X), Y: pixel(r.Y)}
+		converted, _, _ := screenToClient.Call(shell, uintptr(unsafe.Pointer(&pt)))
+		if converted == 0 {
+			a.strip.Hide()
+			return
 		}
-	} else if changed || r != a.strip.Bounds() {
-		a.strip.SetBounds(r)
+		moved, _, _ := setPos.Call(hwnd, 0, uintptr(pt.X), uintptr(pt.Y), uintptr(pixel(r.Width)), uintptr(pixel(r.Height)), 0x30)
+		if moved == 0 {
+			a.strip.Hide()
+			return
+		}
 	}
 	var markup string
-	if inside && a.clock != nil {
+	if a.clock != nil {
 		markup = clockMarkup(g, a.cfg.Appearance, a.tray.Dark())
 	}
 	actual := windowRect(hwnd, 1)
@@ -258,10 +249,6 @@ func (a *app) placeStrip() {
 	}
 	if !a.strip.IsVisible() {
 		a.strip.ShowInactive()
-	}
-	if !inside && !a.win.IsVisible() && !a.strip.IsFocused() {
-		// HWND_TOPMOST, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE.
-		setPos.Call(a.strip.NativeHandle(), ^uintptr(0), 0, 0, 0, 0, 0x13)
 	}
 }
 

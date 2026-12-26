@@ -49,23 +49,13 @@ func grid(parts []string, layout string, size, page int) priceGrid {
 	// Match the taskbar clock's 16 DIP row pitch at the default 12 DIP size.
 	return priceGrid{parts[start:min(len(parts), start+capacity)], cols, rows, width, rows*(size+4) + 2}
 }
-func (a *app) drawGrid(g priceGrid, toggle func()) {
-	a.drawGridOn(g, toggle, false, true)
-}
-func (a *app) drawGridOn(g priceGrid, toggle func(), inside, dark bool) {
-	bg, symbol, price := s.RGB(34, 39, 50), s.RGB(131, 206, 255), s.RGB(249, 251, 255)
-	padding := s.Padding(1)
-	if inside {
-		// Align the first baseline with the clock without changing row pitch.
-		padding = s.Padding(0, 1, 2, 1)
-		bg = s.Transparent
-		price = s.RGB(255, 255, 255)
-		if !dark {
-			price = s.RGB(26, 26, 26)
-		}
-		symbol = price
+func (a *app) drawGridOn(g priceGrid, toggle func(), dark bool) {
+	price := s.RGB(255, 255, 255)
+	if !dark {
+		price = s.RGB(26, 26, 26)
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), padding, s.Radius(6), s.Background(bg)).OnClick(toggle).ContextMenu(func(m *ui.Menu) {
+	// Align the first baseline with the clock without changing row pitch.
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, 1, 2, 1), s.Background(s.Transparent)).OnClick(toggle).ContextMenu(func(m *ui.Menu) {
 		m.Item(a.t("Settings…", "设置…")).OnClick(a.open)
 		m.Item(a.t("Refresh", "刷新")).OnClick(a.refresh)
 		m.Item(a.t("Quit Ticker", "退出 Ticker")).OnClick(mygo.App.Quit)
@@ -80,48 +70,30 @@ func (a *app) drawGridOn(g priceGrid, toggle func(), inside, dark bool) {
 			})
 			return
 		}
-		if inside {
-			// Size each column to its widest entry. Leave spare space on the
-			// left so the last digit stays next to the neighboring widget.
-			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.End), s.Gap(12)).Children(func() {
-				for col := 0; col < min(g.columns, len(g.cells)); col++ {
-					ui.Row().Style(s.Height(s.Fill), s.Gap(4)).Children(func() {
-						for _, edge := range []s.Alignment{s.Start, s.End} {
-							ui.Column().Style(s.Height(s.Fill), s.Align(edge)).Children(func() {
-								for row := 0; row < g.rows; row++ {
-									var label, quote string
-									if i := row*g.columns + col; i < len(g.cells) {
-										label, quote, _ = strings.Cut(g.cells[i], " ")
-									}
-									if edge == s.End {
-										label = quote
-									}
-									ui.Row().Style(s.Grow(1), s.Height(0), s.Align(s.Center)).Children(func() {
-										ui.Text(label).Style(font, s.NoWrap(true), s.TextColor(price))
-									})
+		// Size each column to its widest entry. Leave spare space on the
+		// left so the last digit stays next to the neighboring widget.
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Justify(s.End), s.Gap(12)).Children(func() {
+			for col := 0; col < min(g.columns, len(g.cells)); col++ {
+				ui.Row().Style(s.Height(s.Fill), s.Gap(4)).Children(func() {
+					for _, edge := range []s.Alignment{s.Start, s.End} {
+						ui.Column().Style(s.Height(s.Fill), s.Align(edge)).Children(func() {
+							for row := 0; row < g.rows; row++ {
+								var label, quote string
+								if i := row*g.columns + col; i < len(g.cells) {
+									label, quote, _ = strings.Cut(g.cells[i], " ")
 								}
-							})
-						}
-					})
-				}
-			})
-			return
-		}
-		for row := 0; row < g.rows; row++ {
-			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center)).Children(func() {
-				for col := 0; col < g.columns; col++ {
-					i := row*g.columns + col
-					if i >= len(g.cells) {
-						break
+								if edge == s.End {
+									label = quote
+								}
+								ui.Row().Style(s.Grow(1), s.Height(0), s.Align(s.Center)).Children(func() {
+									ui.Text(label).Style(font, s.NoWrap(true), s.TextColor(price))
+								})
+							}
+						})
 					}
-					sym, value, _ := strings.Cut(g.cells[i], " ")
-					ui.Row().Style(s.Width(float32(g.width-2)/float32(g.columns)), s.Align(s.Center), s.Padding(0, 5), s.Gap(4), hover).Children(func() {
-						ui.Text(sym).Style(font, s.NoWrap(true), s.TextColor(symbol))
-						ui.Text(value).Style(font, flex, s.TextColor(price))
-					})
-				}
-			})
-		}
+				})
+			}
+		})
 	})
 }
 
@@ -162,21 +134,17 @@ func freeStripSlot(r, bar, tray mygo.Rectangle, widgets []mygo.Rectangle) (mygo.
 	}
 	return r, false
 }
-func stripRect(g priceGrid, area, bar, notify mygo.Rectangle, above bool) mygo.Rectangle {
-	w, h := min(g.width, area.Width), min(g.height, area.Height)
-	top := bar.Y < area.Y
-	x, y := area.X+area.Width-w-6, area.Y+area.Height-h-4
-	if top {
-		y = area.Y + 4
+
+func stripRect(g priceGrid, bar, tray mygo.Rectangle) (mygo.Rectangle, bool) {
+	if bar.Width <= bar.Height || g.width <= 0 || g.height <= 0 || g.height > bar.Height ||
+		tray.Width <= 0 || tray.Height <= 0 || tray.Y >= bar.Y+bar.Height || tray.Y+tray.Height <= bar.Y ||
+		tray.X >= bar.X+bar.Width || tray.X+tray.Width <= bar.X {
+		return mygo.Rectangle{}, false
 	}
-	if bar.Width > bar.Height && notify.Width > 0 {
-		x = notify.X - w - 5
-		if notify.X < bar.X+bar.Width/2 {
-			x = notify.X + notify.Width + 5
-		}
-		if !above && x >= area.X && x+w <= area.X+area.Width && bar.Height >= h {
-			y = bar.Y + (bar.Height-h)/2
-		}
+	x := tray.X - g.width - 5
+	if tray.X < bar.X+bar.Width/2 {
+		x = tray.X + tray.Width + 5
 	}
-	return mygo.Rectangle{X: max(area.X, min(x, area.X+area.Width-w)), Y: y, Width: w, Height: h}
+	r := mygo.Rectangle{X: x, Y: bar.Y + (bar.Height-g.height)/2, Width: g.width, Height: g.height}
+	return r, x >= bar.X && x+g.width <= bar.X+bar.Width
 }

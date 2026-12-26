@@ -15,9 +15,9 @@ Track crypto, gold, silver, exchange rates, US and Hong Kong stocks, and mainlan
 
 1. Right-click the menu bar or tray icon and choose **Settings**. Stocks and forex work without a key. For crypto, open **API keys** and add one or more [CoinGecko Demo or Pro keys](https://www.coingecko.com/en/api).
 2. Search by name or symbol and click a row to add it. Click a watchlist row to open CoinGecko for crypto, TradingView for stocks and forex, or Eastmoney for Beijing stocks. Right-click for details or removal. In **Edit**, click a row to pin or unpin it and drag anywhere on the row to reorder. You can also sort by symbol or USD market cap. Enable **Show type column** in **Settings → Appearance** to see each instrument’s market or asset type.
-3. On Windows, choose one or two columns next to the tray. Prices follow the taskbar theme and move outside the taskbar if there is too little room. You can also show just the tray icon.
+3. On Windows, choose one column (two stacked prices), two columns (up to four prices), one row (two side by side), or just the tray icon. Prices follow the taskbar theme and hide temporarily if there is too little room.
 
-In **Forex**, search for XAU/USD (spot gold) or XAG/USD (spot silver). Both show USD per troy ounce and require no API key. Ticker builds metal charts locally from quotes received while it runs, keeping up to 24 hours.
+In **Forex**, search for XAU/USD (spot gold) or XAG/USD (spot silver). Both show USD per troy ounce and require no API key. Ticker sends XAU or XAG to Sina Finance for the latest London [gold](https://finance.sina.com.cn/futures/quotes/XAU.shtml) or [silver](https://finance.sina.com.cn/futures/quotes/XAG.shtml) CFD session. These five-minute reference charts show the last data date in Beijing time and can differ from the spot quote. If unavailable, Ticker uses up to 24 hours of locally sampled spot prices.
 
 Hover over a row to see the latest trading session for stocks or the last 24 hours for crypto and forex. Ticker hides charts with too few samples or no price changes.
 
@@ -33,4 +33,4 @@ Keys rotate between requests and stay in macOS Keychain or Windows Credential Ma
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.12.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.12.1 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

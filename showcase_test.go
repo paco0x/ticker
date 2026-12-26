@@ -52,7 +52,7 @@ func showcaseTaskbar(a *app, g priceGrid) {
 	ui.Row().Style(s.Width(235), s.Height(48), s.Align(s.Center), s.Radius(9),
 		ui.GradientFill(ui.LinearGradient{From: s.Hex("#e6eafa"), To: s.Hex("#dcecf8"), Angle: 90})).Children(func() {
 		ui.Box().Style(s.Width(79), s.Height(float32(g.height))).Children(func() {
-			a.drawGridOn(g, func() {}, true, false)
+			a.drawGridOn(g, func() {}, false)
 		})
 		ui.Box().Style(s.Width(76), s.Height(24)).Draw(func(p *ui.Painter, r ui.Rect) {
 			line := func(coords ...float32) {

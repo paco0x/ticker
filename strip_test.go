@@ -17,7 +17,7 @@ func TestWindowsStrip(t *testing.T) {
 		t.Fatal()
 	}
 	clicked := false
-	u := ui.NewTester(func() { a.drawGrid(g, func() { clicked = true }) }, float32(g.width), float32(g.height))
+	u := ui.NewTester(func() { a.drawGridOn(g, func() { clicked = true }, true) }, float32(g.width), float32(g.height))
 	defer u.Close()
 	shot(u, "windows")
 	if err := u.Click("46,393"); err != nil || !clicked || !u.HasText("6.7049") {
@@ -28,7 +28,7 @@ func TestCompactQuotes(t *testing.T) {
 	a := sample()
 	g := grid([]string{"BTC 49,341", "ETH 1,571"}, "double", a.cfg.Appearance.Size, 0)
 	clicked := false
-	u := ui.NewTester(func() { a.drawGridOn(g, func() { clicked = true }, true, false) }, float32(g.width), float32(g.height))
+	u := ui.NewTester(func() { a.drawGridOn(g, func() { clicked = true }, false) }, float32(g.width), float32(g.height))
 	defer u.Close()
 	if err := u.Click("BTC 49,341   ETH 1,571"); err != nil || !clicked {
 		t.Fatal(err, u.Texts())
@@ -40,15 +40,18 @@ func TestTaskbarGeometry(t *testing.T) {
 	bar := mygo.Rectangle{Y: 1032, Width: 1920, Height: 48}
 	tray := mygo.Rectangle{X: 1680, Y: 1032, Width: 240, Height: 48}
 	g := grid([]string{"BTC 46,393", "ETH 1,544"}, "double", 11, 0)
-	r := stripRect(g, area, bar, tray, false)
-	if r.X+r.Width > tray.X || r.Y < bar.Y || r.Y+r.Height > 1080 {
+	r, ok := stripRect(g, bar, tray)
+	if !ok || r.X+r.Width > tray.X || r.Y < bar.Y || r.Y+r.Height > 1080 {
 		t.Fatal(r)
 	}
-	for _, outside := range []bool{true, false} {
-		s := stripRect(g, area, bar, mygo.Rectangle{}, outside)
-		if s.Y+s.Height > area.Height {
-			t.Fatal(s)
+	for _, invalid := range []mygo.Rectangle{{}, {Y: 1032, Width: 1920, Height: 48}, {X: 1680, Width: 240, Height: 48}} {
+		if _, ok := stripRect(g, bar, invalid); ok {
+			t.Fatal("unexpected slot", invalid)
 		}
+	}
+	g.height = bar.Height + 1
+	if _, ok := stripRect(g, bar, tray); ok {
+		t.Fatal("strip exceeds taskbar height")
 	}
 	area.X = -1920
 	for _, width := range []int{panelWidth, 540, area.Width + 1} {
