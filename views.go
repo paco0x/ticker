@@ -207,7 +207,7 @@ func (a *app) quoteRow(x asset, trends bool) {
 	}).ContextMenu(func(m *ui.Menu) {
 		m.Item(x.Symbol + " · " + a.source(x)).Disabled(true)
 		if x.kind() == "fx" {
-			m.Item("fxapi.app · " + q.Stamp).Disabled(true)
+			m.Item(x.fxSource() + " · " + q.Stamp).Disabled(true)
 			m.Item(a.t("Change vs. previous day (UTC)", "对比前一日参考价（UTC）")).Disabled(true)
 		} else if v := usdCap(x, q, a.rates); v > 0 {
 			m.Item(a.t("Market cap ≈ ", "市值约 ") + numbers.Sprintf("$%.0f", v)).Disabled(true)
@@ -538,7 +538,7 @@ func (a *app) resultRow(x asset) {
 			ui.Text(x.title(a.zh())).Style(s.NoWrap(true))
 			sub := x.ID
 			if x.kind() == "fx" {
-				sub = "fxapi.app"
+				sub = x.fxSource()
 			} else if x.Exchange != "" {
 				sub = x.Symbol + a.t(" · Tencent Finance · ", " · 腾讯行情 · ") + x.currency()
 			}

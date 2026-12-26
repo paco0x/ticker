@@ -218,6 +218,9 @@ func (x asset) price(v float64, bar bool) string {
 	if v <= 0 || math.IsNaN(v) || math.IsInf(v, 0) {
 		return "—"
 	}
+	if metalSymbol(x.ID) != "" {
+		return numbers.Sprintf("%.2f", v)
+	}
 	if x.kind() == "fx" {
 		if v < 0.1 {
 			return fmt.Sprintf("%.6f", v)

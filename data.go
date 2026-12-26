@@ -273,9 +273,8 @@ type fxCache struct {
 }
 
 func (c *fxCache) quotes(ids []string) (map[string]quote, error) {
-	const base = "https://fxapi.app/api/"
 	if time.Since(c.Fetched) >= 5*time.Minute {
-		b, e := fetch(base+"usd.json", account{})
+		b, e := fetch("https://fxapi.app/api/usd.json", account{})
 		if e != nil {
 			return nil, e
 		}
@@ -287,33 +286,35 @@ func (c *fxCache) quotes(ids []string) (map[string]quote, error) {
 		c.Fetched = time.Now()
 	}
 	m := map[string]quote{}
-	day := c.Last.Timestamp.UTC().Add(-24 * time.Hour).Format(time.DateOnly)
+	for _, id := range ids {
+		if v := c.Last.rate(id); v > 0 {
+			m[id] = c.referenceQuote(id, v, c.Last.Timestamp)
+		}
+	}
+	return m, nil
+}
+
+func (c *fxCache) referenceQuote(id string, v float64, stamp time.Time) quote {
+	q := quote{Value: v, Stamp: stamp.Local().Format(time.DateTime)}
+	day := stamp.UTC().AddDate(0, 0, -1).Format(time.DateOnly)
 	if c.Previous == nil {
 		c.Previous = map[string]float64{}
 	}
-	for _, id := range ids {
-		v := c.Last.rate(id)
-		if v <= 0 {
-			continue
+	pair := strings.TrimPrefix(id, "fx:")
+	key := strings.ToLower(pair) + "/" + day
+	if c.Previous[key] == 0 {
+		b, e := fetch("https://fxapi.app/api/history/"+key+".json", account{})
+		var prev struct {
+			Base, Target, Date string
+			Rate               float64
 		}
-		q := quote{Value: v, Stamp: c.Last.Timestamp.Local().Format(time.DateTime)}
-		pair := strings.TrimPrefix(id, "fx:")
-		key := strings.ToLower(pair) + "/" + day
-		if c.Previous[key] == 0 {
-			b, e := fetch(base+"history/"+key+".json", account{})
-			var prev struct {
-				Base, Target, Date string
-				Rate               float64
-			}
-			if e == nil && json.Unmarshal(b, &prev) == nil && prev.Date == day && prev.Base+"/"+prev.Target == pair && prev.Rate > 0 {
-				c.Previous[key] = prev.Rate
-			}
+		if e == nil && json.Unmarshal(b, &prev) == nil && prev.Date == day && prev.Base+"/"+prev.Target == pair && prev.Rate > 0 {
+			c.Previous[key] = prev.Rate
 		}
-		if ref := c.Previous[key]; ref > 0 {
-			d := (v/ref - 1) * 100
-			q.Change = &d
-		}
-		m[id] = q
 	}
-	return m, nil
+	if ref := c.Previous[key]; ref > 0 {
+		d := (v/ref - 1) * 100
+		q.Change = &d
+	}
+	return q
 }

@@ -24,4 +24,6 @@ var forex = []asset{
 	{ID: "fx:CAD/CNY", Symbol: "CAD/CNY", Name: "Canadian Dollar / Yuan", Alias: "加元兑人民币"},
 	{ID: "fx:EUR/JPY", Symbol: "EUR/JPY", Name: "Euro / Yen", Alias: "欧元兑日元"},
 	{ID: "fx:EUR/GBP", Symbol: "EUR/GBP", Name: "Euro / Pound", Alias: "欧元兑英镑"},
+	{ID: "fx:XAU/USD", Symbol: "XAU/USD", Name: "Spot Gold · USD per troy ounce", Alias: "现货黄金 · 美元/金衡盎司"},
+	{ID: "fx:XAG/USD", Symbol: "XAG/USD", Name: "Spot Silver · USD per troy ounce", Alias: "现货白银 · 美元/金衡盎司"},
 }

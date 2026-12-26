@@ -70,7 +70,7 @@ func (a *app) warnings() []string {
 			groups[k] = append(groups[k], x.label(a.zh()))
 		}
 	}
-	for _, k := range []string{"crypto", "stock", "fx"} {
+	for _, k := range []string{"crypto", "stock", "fx", "metal"} {
 		symbols := groups[k]
 		if len(symbols) == 0 {
 			continue
@@ -84,7 +84,7 @@ func (a *app) warnings() []string {
 			continue
 		}
 		f := a.failures[k]
-		provider := map[string]string{"crypto": "CoinGecko", "stock": a.t("Tencent", "腾讯行情"), "fx": "fxapi.app"}[k]
+		provider := map[string]string{"crypto": "CoinGecko", "stock": a.t("Tencent", "腾讯行情"), "fx": "fxapi.app", "metal": "Gold API / fxapi.app"}[k]
 		lines = append(lines, strings.Join([]string{f.at, provider, a.reason(f.err), strings.Join(symbols, ", ")}, " · "))
 	}
 	if needsRates {
@@ -96,6 +96,9 @@ func (a *app) warnings() []string {
 func (a *app) warning() string { return strings.Join(a.warnings(), "\n") }
 
 func (x asset) quoteGroup() string {
+	if metalSymbol(x.ID) != "" {
+		return "metal"
+	}
 	if x.Exchange != "" {
 		return "stock"
 	}
@@ -120,5 +123,5 @@ func (a *app) warningTip() string {
 }
 
 func (a *app) refreshing() bool {
-	return a.busy["crypto"] || a.busy["stock"] || a.busy["fx"]
+	return a.busy["crypto"] || a.busy["stock"] || a.busy["fx"] || a.busy["metal"]
 }

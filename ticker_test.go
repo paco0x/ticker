@@ -41,7 +41,7 @@ func TestRanking(t *testing.T) {
 }
 func TestSearch(t *testing.T) {
 	xs := []asset{{Symbol: "other", Name: "Pendle"}, {Symbol: "mpendle"}, {Symbol: "pendle"}}
-	if search(xs, "PENDLE", "all", false)[0] != xs[2] || len(search(forex, "usdcny", "fx", true)) != 1 || len(forex) != 23 {
+	if search(xs, "PENDLE", "all", false)[0] != xs[2] || len(search(forex, "usdcny", "fx", true)) != 1 || len(forex) != 25 {
 		t.Fatal()
 	}
 	if remoteQuery("usd/cny", "all", false) != "" || remoteQuery("apple", "crypto", false) != "" {

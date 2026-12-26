@@ -2,7 +2,7 @@
 
 English · [简体中文](README_CN.md) · [Website](https://paco0x.github.io/ticker/) · [Download](https://github.com/paco0x/ticker/releases/latest)
 
-Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-shares from the macOS menu bar or Windows taskbar.
+Track crypto, gold, silver, exchange rates, US and Hong Kong stocks, and mainland Chinese A-shares from the macOS menu bar or Windows taskbar.
 
 ![Ticker showing a 24-hour Bitcoin chart and sample price trends for BTC, ETH, SOL and NVDA](Assets/watchlist-en.png)
 
@@ -17,6 +17,8 @@ Track crypto, exchange rates, US and Hong Kong stocks, and mainland Chinese A-sh
 2. Search by name or symbol and click a row to add it. Click a watchlist row to open CoinGecko for crypto, TradingView for stocks and forex, or Eastmoney for Beijing stocks. Right-click for details or removal. In **Edit**, click a row to pin or unpin it and drag anywhere on the row to reorder. You can also sort by symbol or USD market cap. Enable **Show type column** in **Settings → Appearance** to see each instrument’s market or asset type.
 3. On Windows, choose one or two columns next to the tray. Prices follow the taskbar theme and move outside the taskbar if there is too little room. You can also show just the tray icon.
 
+In **Forex**, search for XAU/USD (spot gold) or XAG/USD (spot silver). Both show USD per troy ounce and require no API key. Ticker builds metal charts locally from quotes received while it runs, keeping up to 24 hours.
+
 Hover over a row to see the latest trading session for stocks or the last 24 hours for crypto and forex. Ticker hides charts with too few samples or no price changes.
 
 In **Settings → Appearance**, change the gain and loss colors or enable a translucent background and drag the slider to preview it. Right-click the menu bar or tray icon to change the font size or toggle bold. Set the refresh interval in **General**.
@@ -27,8 +29,8 @@ Ticker checks GitHub for signed updates at launch and every six hours. It instal
 
 ## Privacy
 
-Keys rotate between requests and stay in macOS Keychain or Windows Credential Manager. Crypto, Forex and Selected searches stay local. Stock searches and watched stock codes go to Tencent Finance. Nasdaq Trader supplies US names, and Frankfurter supplies conversion rates. Yahoo Finance receives watched Hong Kong symbols for English names and US symbols and currency pairs for intraday charts. Tencent Finance supplies mainland and Hong Kong charts. CoinGecko supplies crypto charts. [fxapi.app](https://fxapi.app/) receives watched currency pairs for previous-day comparisons. Quotes may be delayed.
+Keys rotate between requests and stay in macOS Keychain or Windows Credential Manager. Crypto, Forex and Selected searches stay local. Stock searches and watched stock codes go to Tencent Finance. Nasdaq Trader supplies US names, and Frankfurter supplies conversion rates. Yahoo Finance receives watched Hong Kong symbols for English names and US symbols and currency pairs for intraday charts. Tencent Finance supplies mainland and Hong Kong charts. CoinGecko supplies crypto charts. [fxapi.app](https://fxapi.app/) receives watched currency pairs for previous-day comparisons. For metals, [Gold API](https://gold-api.com/) receives the selected metal codes and returns direct USD quotes. Changes use the previous UTC day reference price from fxapi.app, which may differ from the Gold API close. Quotes may be delayed.
 
 ## Build
 
-Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.11.2 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.
+Use Go 1.27.5 and run `go test ./...`. On macOS with Xcode Command Line Tools, run `./package.sh`. For Windows run `go run ./cmd/winbuild 0.12.0 amd64` or replace `amd64` with `arm64`. Outputs go to `dist/`.

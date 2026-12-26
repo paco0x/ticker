@@ -43,6 +43,7 @@ type app struct {
 	rank                                        ranks
 	keys                                        *ring
 	fx                                          fxCache
+	metals                                      metalCache
 	timer, debounce                             *time.Timer
 	nextCatalogSync                             time.Time
 	generation, rankRun                         int
@@ -491,6 +492,8 @@ func (a *app) refresh() {
 			var err error
 			if k == "fx" {
 				m, err = a.fx.quotes(ids)
+			} else if k == "metal" {
+				m, err = a.metals.quotes(ids)
 			} else {
 				m = map[string]quote{}
 				size := 40

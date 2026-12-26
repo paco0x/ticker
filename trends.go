@@ -72,7 +72,7 @@ func (a *app) saveTrends() {
 
 func (a *app) recordTrends(m map[string]quote, now int64) {
 	for _, id := range a.cfg.Menu {
-		if q, ok := m[id]; ok && q.Value > 0 && !marketID(id) {
+		if q, ok := m[id]; ok && q.Value > 0 && (!marketID(id) || metalSymbol(id) != "") {
 			a.history[id] = mergePoints(a.history[id], []point{{now, q.Value}}, now)
 		}
 	}
@@ -122,6 +122,10 @@ func (a *app) backfill(dispatch func(func())) {
 			if len(pts) > 0 && pts[0].Time <= now-daySeconds {
 				a.history[id] = mergePoints(nil, pts, now)
 			}
+		}
+		// Yahoo does not publish intraday bars for our spot metal pairs.
+		if metalSymbol(id) != "" {
+			continue
 		}
 		source := x.chartSource()
 		crypto := source == "CoinGecko"
