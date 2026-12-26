@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/sys/windows"
 )
@@ -20,6 +21,7 @@ var trayIcon []byte
 
 type platformState struct {
 	strip       *mygo.Window
+	stripInside bool
 	pricesGrid  priceGrid
 	page, ticks int
 	stripRev    *ui.Signal[int]
@@ -44,8 +46,15 @@ func (a *app) position() {
 func (a *app) setupStatus() {
 	a.tray.SetIcon(trayIcon, false)
 	a.stripRev = ui.NewSignal(0)
-	a.strip = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, DisableMove: true, DisableFocus: true, DisableShadow: true, SkipTaskbar: true, AlwaysOnTop: true, Width: 180, Height: 36, Content: ui.View(func() {
-		ui.Dynamic(func() { a.stripRev.Get(); a.drawGrid(a.pricesGrid, func() { a.togglePanel(a.strip.Bounds()) }) })
+	a.tray.OnAppearanceChange(func() { bump(a.stripRev) })
+	// MyGo enforces DisableMove on WM_WINDOWPOSCHANGING, even for SetBounds.
+	// Keep the strip movable so Explorer's tray can be followed.
+	a.strip = mygo.NewWindow(mygo.WindowOptions{Title: "Ticker", Hidden: true, Frameless: true, Transparent: true, DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true, DisableFocus: true, DisableShadow: true, SkipTaskbar: true, AlwaysOnTop: true, Width: 180, Height: 36, Content: ui.View(func() {
+		ui.Current().Root().Style(s.Background(s.Transparent))
+		ui.Dynamic(func() {
+			a.stripRev.Get()
+			a.drawGridOn(a.pricesGrid, func() { a.togglePanel(a.strip.Bounds()) }, a.stripInside, a.tray.Dark())
+		})
 	})})
 	hideOnClose(a.strip)
 	// Explorer can restart or move the notification area independently of prices.
@@ -115,11 +124,16 @@ func (a *app) platformSettings() {
 }
 
 var (
-	user32     = windows.NewLazySystemDLL("user32.dll")
-	findWindow = user32.NewProc("FindWindowExW")
-	getRect    = user32.NewProc("GetWindowRect")
-	foreground = user32.NewProc("GetForegroundWindow")
-	topmost    = user32.NewProc("SetWindowPos")
+	user32         = windows.NewLazySystemDLL("user32.dll")
+	findWindow     = user32.NewProc("FindWindowExW")
+	getRect        = user32.NewProc("GetWindowRect")
+	foreground     = user32.NewProc("GetForegroundWindow")
+	setParent      = user32.NewProc("SetParent")
+	getAncestor    = user32.NewProc("GetAncestor")
+	getStyle       = user32.NewProc("GetWindowLongW")
+	setStyle       = user32.NewProc("SetWindowLongW")
+	screenToClient = user32.NewProc("ScreenToClient")
+	setPos         = user32.NewProc("SetWindowPos")
 )
 
 func shellWindow(parent uintptr, class string) uintptr {
@@ -140,7 +154,25 @@ func windowRect(hwnd uintptr, scale float64) mygo.Rectangle {
 	return mygo.Rectangle{X: dip(r.L), Y: dip(r.T), Width: dip(r.R - r.L), Height: dip(r.B - r.T)}
 }
 
-// Read the primary shell's geometry only. Never resize or reparent Explorer.
+// Only change Ticker's HWND. Explorer owns the taskbar and all its layout.
+func attachStrip(hwnd, parent uintptr) bool {
+	const styleIndex = ^uintptr(15) // GWL_STYLE
+	const child, popup = 0x40000000, 0x80000000
+	old, _, _ := getStyle.Call(hwnd, styleIndex)
+	if parent != 0 {
+		setStyle.Call(hwnd, styleIndex, old&^popup|child)
+	}
+	setParent.Call(hwnd, parent)
+	actual, _, _ := getAncestor.Call(hwnd, 1) // GA_PARENT
+	if parent != 0 && actual != parent {
+		setStyle.Call(hwnd, styleIndex, old)
+		return false
+	}
+	if parent == 0 {
+		setStyle.Call(hwnd, styleIndex, old&^child|popup)
+	}
+	return true
+}
 func (a *app) placeStrip() {
 	d := mygo.Screen.PrimaryDisplay()
 	scale := max(1, d.ScaleFactor)
@@ -157,16 +189,62 @@ func (a *app) placeStrip() {
 		return
 	}
 	notify := windowRect(shellWindow(shell, "TrayNotifyWnd"), scale)
+	hwnd := a.strip.NativeHandle()
 	r := stripRect(g, d.WorkArea, bar, notify, a.cfg.AboveTaskbar)
-	if r != a.strip.Bounds() {
+	inside := notify.Width > 0 && !a.cfg.AboveTaskbar && r.Y >= bar.Y && r.Y+r.Height <= bar.Y+bar.Height
+	if inside {
+		tasks := shellWindow(shell, "ReBarWindow32")
+		var owner uint32
+		windows.GetWindowThreadProcessId(windows.HWND(shell), &owner)
+		var occupied []mygo.Rectangle
+		for child := uintptr(0); ; {
+			child, _, _ = findWindow.Call(shell, child, 0, 0)
+			if child == 0 {
+				break
+			}
+			var pid uint32
+			h := windows.HWND(child)
+			if child != hwnd && windows.IsWindowVisible(h) {
+				windows.GetWindowThreadProcessId(h, &pid)
+				if child == tasks || pid != 0 && pid != owner {
+					occupied = append(occupied, windowRect(child, scale))
+				}
+			}
+		}
+		r, inside = freeStripSlot(r, bar, notify, occupied)
+	}
+	parent, _, _ := getAncestor.Call(hwnd, 1)
+	if inside && parent != shell {
+		inside = attachStrip(hwnd, shell)
+	}
+	if !inside {
+		if a.stripInside {
+			attachStrip(hwnd, 0)
+		}
+		r = stripRect(g, d.WorkArea, bar, notify, true)
+	}
+	changed := inside != a.stripInside
+	if changed {
+		a.stripInside = inside
+		bump(a.stripRev)
+	}
+	if inside {
+		// Child coordinates are relative to the taskbar client origin.
+		if changed || r != windowRect(hwnd, scale) {
+			pixel := func(n int) int32 { return int32(math.Round(float64(n) * scale)) }
+			pt := struct{ X, Y int32 }{X: pixel(r.X), Y: pixel(r.Y)}
+			screenToClient.Call(shell, uintptr(unsafe.Pointer(&pt)))
+			setPos.Call(hwnd, 0, uintptr(pt.X), uintptr(pt.Y), uintptr(pixel(r.Width)), uintptr(pixel(r.Height)), 0x30)
+		}
+	} else if changed || r != a.strip.Bounds() {
 		a.strip.SetBounds(r)
 	}
 	if !a.strip.IsVisible() {
 		a.strip.ShowInactive()
 	}
-	if !a.win.IsVisible() && !a.strip.IsFocused() {
+	if !inside && !a.win.IsVisible() && !a.strip.IsFocused() {
 		// HWND_TOPMOST, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE.
-		topmost.Call(a.strip.NativeHandle(), ^uintptr(0), 0, 0, 0, 0, 0x13)
+		setPos.Call(a.strip.NativeHandle(), ^uintptr(0), 0, 0, 0, 0, 0x13)
 	}
 }
 

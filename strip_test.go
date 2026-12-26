@@ -24,6 +24,17 @@ func TestWindowsStrip(t *testing.T) {
 		t.Fatal(err, u.Texts())
 	}
 }
+func TestCompactQuotes(t *testing.T) {
+	a := sample()
+	g := grid([]string{"BTC 49,341", "ETH 1,571"}, "double", a.cfg.Appearance.Size, 0)
+	clicked := false
+	u := ui.NewTester(func() { a.drawGridOn(g, func() { clicked = true }, true, false) }, float32(g.width), float32(g.height))
+	defer u.Close()
+	if err := u.Click("BTC 49,341   ETH 1,571"); err != nil || !clicked {
+		t.Fatal(err, u.Texts())
+	}
+}
+
 func TestTaskbarGeometry(t *testing.T) {
 	area := mygo.Rectangle{Width: 1920, Height: 1032}
 	bar := mygo.Rectangle{Y: 1032, Width: 1920, Height: 48}
@@ -47,5 +58,28 @@ func TestTaskbarGeometry(t *testing.T) {
 				t.Fatal(p)
 			}
 		}
+	}
+}
+
+func TestFreeStripSlot(t *testing.T) {
+	bar := mygo.Rectangle{Width: 2560, Y: 1392, Height: 48}
+	tray := mygo.Rectangle{X: 2146, Y: 1392, Width: 414, Height: 48}
+	r := mygo.Rectangle{X: 1923, Y: 1406, Width: 218, Height: 20}
+	monitor := mygo.Rectangle{X: 1903, Y: 1400, Width: 245, Height: 32}
+	tasks := mygo.Rectangle{X: 992, Y: 1392, Width: 400, Height: 48}
+	got, ok := freeStripSlot(r, bar, tray, []mygo.Rectangle{tasks, monitor})
+	if !ok || got.X != 1680 || got.Y != r.Y {
+		t.Fatal(got, ok)
+	}
+	if got, ok := freeStripSlot(r, bar, tray, []mygo.Rectangle{tasks}); !ok || got != r {
+		t.Fatal(got, ok)
+	}
+	tasks.X, tasks.Width = 0, 1800
+	if _, ok := freeStripSlot(r, bar, tray, []mygo.Rectangle{tasks, monitor}); ok {
+		t.Fatal("no room between task buttons and monitor")
+	}
+	tray.X, monitor.X, r.X = 0, 414, 419
+	if got, ok := freeStripSlot(r, bar, tray, []mygo.Rectangle{monitor}); !ok || got.X != 664 {
+		t.Fatal(got, ok)
 	}
 }
