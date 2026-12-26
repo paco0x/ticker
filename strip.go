@@ -46,27 +46,31 @@ func grid(parts []string, layout string, size, page int) priceGrid {
 		}
 		width = min(width, cell*cols)
 	}
-	return priceGrid{parts[start:min(len(parts), start+capacity)], cols, rows, width, rows*(size+5) + 2}
+	// Match the taskbar clock's 16 DIP row pitch at the default 12 DIP size.
+	return priceGrid{parts[start:min(len(parts), start+capacity)], cols, rows, width, rows*(size+4) + 2}
 }
 func (a *app) drawGrid(g priceGrid, toggle func()) {
 	a.drawGridOn(g, toggle, false, true)
 }
 func (a *app) drawGridOn(g priceGrid, toggle func(), inside, dark bool) {
 	bg, symbol, price := s.RGB(34, 39, 50), s.RGB(131, 206, 255), s.RGB(249, 251, 255)
+	padding := s.Padding(1)
 	if inside {
+		// Align the first baseline with the clock without changing row pitch.
+		padding = s.Padding(0, 1, 2, 1)
 		bg = s.Transparent
-		price = s.RGB(248, 248, 248)
+		price = s.RGB(255, 255, 255)
 		if !dark {
-			price = s.RGB(22, 24, 28)
+			price = s.RGB(26, 26, 26)
 		}
 		symbol = price
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(1), s.Radius(6), s.Background(bg)).OnClick(toggle).ContextMenu(func(m *ui.Menu) {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), padding, s.Radius(6), s.Background(bg)).OnClick(toggle).ContextMenu(func(m *ui.Menu) {
 		m.Item(a.t("Settings…", "设置…")).OnClick(a.open)
 		m.Item(a.t("Refresh", "刷新")).OnClick(a.refresh)
 		m.Item(a.t("Quit Ticker", "退出 Ticker")).OnClick(mygo.App.Quit)
 	}).Children(func() {
-		font := s.FontSize(float32(a.cfg.Appearance.Size))
+		font := s.Of(s.Font("Segoe UI Variable Text"), s.FontSize(float32(a.cfg.Appearance.Size)), s.FontFeatures("tnum"))
 		if a.cfg.Appearance.Bold {
 			font = s.Of(font, s.FontWeight(s.Bold))
 		}

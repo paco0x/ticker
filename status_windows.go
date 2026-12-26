@@ -20,11 +20,13 @@ import (
 var trayIcon []byte
 
 type platformState struct {
-	strip       *mygo.Window
-	stripInside bool
-	pricesGrid  priceGrid
-	page, ticks int
-	stripRev    *ui.Signal[int]
+	strip        *mygo.Window
+	stripInside  bool
+	clock        *clockHost
+	clockVisible bool
+	pricesGrid   priceGrid
+	page, ticks  int
+	stripRev     *ui.Signal[int]
 }
 
 func setupPlatform()               {}
@@ -53,10 +55,16 @@ func (a *app) setupStatus() {
 		ui.Current().Root().Style(s.Background(s.Transparent))
 		ui.Dynamic(func() {
 			a.stripRev.Get()
-			a.drawGridOn(a.pricesGrid, func() { a.togglePanel(a.strip.Bounds()) }, a.stripInside, a.tray.Dark())
+			g := a.pricesGrid
+			if a.clockVisible {
+				g = priceGrid{}
+			}
+			a.drawGridOn(g, func() { a.togglePanel(a.strip.Bounds()) }, a.stripInside, a.tray.Dark())
 		})
 	})})
 	hideOnClose(a.strip)
+	a.clock = openClock(a.strip.NativeHandle())
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { a.clock.close() })
 	// Explorer can restart or move the notification area independently of prices.
 	var tick func()
 	tick = func() {
@@ -238,6 +246,15 @@ func (a *app) placeStrip() {
 		}
 	} else if changed || r != a.strip.Bounds() {
 		a.strip.SetBounds(r)
+	}
+	var markup string
+	if inside && a.clock != nil {
+		markup = clockMarkup(g, a.cfg.Appearance, a.tray.Dark())
+	}
+	actual := windowRect(hwnd, 1)
+	if visible := a.clock.update(markup, actual.Width, actual.Height); visible != a.clockVisible {
+		a.clockVisible = visible
+		bump(a.stripRev)
 	}
 	if !a.strip.IsVisible() {
 		a.strip.ShowInactive()

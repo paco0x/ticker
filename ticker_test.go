@@ -142,6 +142,7 @@ func TestPanel(t *testing.T) {
 			t.Fatalf("drag at x=%v: menu=%v pinned=%v", x, a.cfg.Menu, a.cfg.Bar)
 		}
 	}
+	a.cfg.Appearance.Style = "short"
 	if a.title() != "Ξ 1,441   ₿ 44,519" {
 		t.Fatal(a.title())
 	}
@@ -423,7 +424,7 @@ func TestQuickFontItems(t *testing.T) {
 		}
 	}
 	bold, size := items[2], items[3]
-	if bold.Label != "Bold" || bold.Checked || len(size.Submenu) != 5 || !size.Submenu[1].Checked {
+	if bold.Label != "Bold" || bold.Checked || len(size.Submenu) != 5 || !size.Submenu[a.cfg.Appearance.Size-10].Checked {
 		t.Fatal("font defaults")
 	}
 	bold.Checked = true

@@ -7,7 +7,7 @@ ticker_identity=67D7AB125745DBAAD509849D9FE51192D3945D50
 if [[ -n ${TICKER_SIGN_KEYCHAIN:-} ]]; then
     security find-identity -p codesigning "$TICKER_SIGN_KEYCHAIN" | grep -F "$ticker_identity"
 fi
-version=${VERSION:-0.11.1}
+version=${VERSION:-0.11.2}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected VERSION=x.y.z" >&2; exit 1; }
 mkdir -p dist .build
 work=$(mktemp -d "$PWD/.build/ticker.XXXXXXXX")

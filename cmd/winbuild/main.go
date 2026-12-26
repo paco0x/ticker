@@ -67,6 +67,10 @@ func main() {
 	}
 	rs.SetVersionInfo(vi)
 	rs.SetManifest(winres.AppManifest{DPIAwareness: winres.DPIPerMonitorV2, Compatibility: winres.Win10AndAbove, LongPathAware: true, UseCommonControlsV6: true})
+	// Unpackaged XAML Islands require maxversiontested in the compatibility block.
+	manifest := string(rs.Get(winres.RT_MANIFEST, winres.ID(1), winres.LCIDDefault))
+	manifest = strings.Replace(manifest, "<application>", `<application><maxversiontested Id="10.0.26100.0"/>`, 1)
+	check(rs.Set(winres.RT_MANIFEST, winres.ID(1), winres.LCIDDefault, []byte(manifest)))
 	check(rs.WriteObject(f, winres.Arch(arch)))
 	check(f.Close())
 	path := filepath.Join(dir, "Ticker.exe")

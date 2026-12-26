@@ -8,6 +8,7 @@ import (
 	"golang.org/x/text/message"
 	"math"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 )
@@ -45,7 +46,12 @@ var defaults = []asset{{ID: "bitcoin", Symbol: "btc", Name: "Bitcoin"}, {ID: "et
 const defaultPanelTransparency = 30
 
 func initial() config {
-	return config{PanelTransparency: defaultPanelTransparency, Menu: []string{"bitcoin", "ethereum"}, Bar: []string{"bitcoin"}, Stocks: map[string]asset{}, Seconds: 300, Order: "market", Mode: "follow", Language: "system", Appearance: appearance{"short", 11, false}}
+	c := config{PanelTransparency: defaultPanelTransparency, Menu: []string{"bitcoin", "ethereum"}, Bar: []string{"bitcoin"}, Stocks: map[string]asset{}, Seconds: 300, Order: "market", Mode: "follow", Language: "system", Appearance: appearance{"short", 11, false}}
+	if runtime.GOOS == "windows" {
+		c.TrayLayout = "single"
+		c.Appearance = appearance{Style: "ticker", Size: 12}
+	}
+	return c
 }
 func (c *config) normalize() {
 	if c.Stocks == nil {
