@@ -13,3 +13,13 @@ gh api "repos/$repo/releases?per_page=100" | jq -e --argjson latest "$latest" '
   | map({tag_name, published_at, body, assets: [.assets[] |
       select(.state == "uploaded") | .browser_download_url | select(test("\\.(dmg|exe)$"; "i"))]})
 ' > "$out/releases.json"
+
+# Pages caches static files for ten minutes. Stamp the generated references
+# in dependency order so a new page never reuses an older script or preview.
+(
+  cd "$out"
+  for asset in watchlist-en.png watchlist-zh-Hans.png releases.json style.css app.js; do
+    hash=$(sha256sum "$asset" | cut -c1-12)
+    sed -i "s|${asset/./[.]}|$asset?v=$hash|g" index.html app.js
+  done
+)
